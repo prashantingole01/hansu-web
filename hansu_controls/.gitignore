@@ -3,5 +3,7 @@
 app.env
 *.pem
 *.sql
+# Flyway migrations are source code; keep them tracked
+!hansu_service/src/main/resources/db/migration/*.sql
 *.local.md
 .vscode/
