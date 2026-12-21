@@ -1,0 +1,56 @@
+package com.example.store.files;
+
+import com.example.store.files.FileService.Download;
+import com.example.store.files.FileService.StoredFile;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.Locale;
+
+@RestController
+public class FileController {
+
+	private final FileService files;
+
+	public FileController(FileService files) {
+		this.files = files;
+	}
+
+	/**
+	 * Admin upload. Form fields: file (the file), kind ("datasheet" or "drawing").
+	 * Returns the URL to put in a product's datasheetUrl or drawing.fileUrl.
+	 */
+	@PostMapping(path = "/api/admin/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	public ResponseEntity<StoredFile> upload(@RequestParam MultipartFile file, @RequestParam String kind) throws IOException {
+		FileKind fileKind;
+		try {
+			fileKind = FileKind.valueOf(kind.toUpperCase(Locale.ROOT));
+		} catch (IllegalArgumentException e) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "kind must be 'datasheet' or 'drawing'");
+		}
+		return ResponseEntity.status(HttpStatus.CREATED).body(files.store(fileKind, file));
+	}
+
+	/** Public download. Names are random and never reused, so responses can be cached for a long time. */
+	@GetMapping("/api/files/{folder}/{name}")
+	public ResponseEntity<Resource> download(@PathVariable String folder, @PathVariable String name) {
+		Download d = files.find(folder, name)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "File not found"));
+		return ResponseEntity.ok()
+				.contentType(MediaType.parseMediaType(d.type().mediaType()))
+				.header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(name).build().toString())
+				.header("X-Content-Type-Options", "nosniff")
+				.cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())
+				.body(d.resource());
+	}
+}

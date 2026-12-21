@@ -1,0 +1,116 @@
+package com.example.store.files;
+
+import com.example.store.config.SecurityConfig;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(FileController.class)
+@Import({SecurityConfig.class, FileService.class, LocalFileStorage.class})
+class FileControllerTest {
+
+	static final byte[] PDF = "%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF".getBytes(StandardCharsets.US_ASCII);
+	static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
+
+	@TempDir
+	static Path uploads;
+
+	@DynamicPropertySource
+	static void props(DynamicPropertyRegistry r) {
+		r.add("app.storage.local-dir", uploads::toString);
+		r.add("app.admin.password", () -> "test-pass");
+	}
+
+	@Autowired
+	MockMvc mvc;
+
+	MockMultipartHttpServletRequestBuilder upload(String kind, String name, byte[] content) {
+		var req = multipart("/api/admin/files").file(new MockMultipartFile("file", name, "application/octet-stream", content));
+		req.param("kind", kind);
+		req.with(httpBasic("admin", "test-pass")).header("X-Requested-With", "XMLHttpRequest");
+		return req;
+	}
+
+	@Test
+	void uploadsPdfAndServesItBack() throws Exception {
+		String body = mvc.perform(upload("datasheet", "spec.pdf", PDF))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.matchesPattern("/api/files/datasheets/[0-9a-f-]{36}\\.pdf")))
+				.andExpect(jsonPath("$.originalName").value("spec.pdf"))
+				.andExpect(jsonPath("$.contentType").value("application/pdf"))
+				.andReturn().getResponse().getContentAsString();
+		String url = body.replaceAll(".*\"url\":\"([^\"]+)\".*", "$1");
+
+		// Public, no login
+		mvc.perform(get(url))
+				.andExpect(status().isOk())
+				.andExpect(header().string("Content-Type", "application/pdf"))
+				.andExpect(header().string("X-Content-Type-Options", "nosniff"))
+				.andExpect(header().string("X-Frame-Options", "SAMEORIGIN"))
+				.andExpect(content().bytes(PDF));
+	}
+
+	@Test
+	void typeComesFromContentNotName() throws Exception {
+		// A PNG renamed to .pdf is still a PNG: allowed as a drawing, stored as .png
+		mvc.perform(upload("drawing", "fake.pdf", PNG))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.endsWith(".png")));
+		// ...but not as a datasheet
+		mvc.perform(upload("datasheet", "fake.pdf", PNG))
+				.andExpect(status().isUnsupportedMediaType())
+				.andExpect(jsonPath("$.errors.file").value("A datasheet must be PDF"));
+	}
+
+	@Test
+	void rejectsUnknownTypesAndKinds() throws Exception {
+		byte[] svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>".getBytes(StandardCharsets.UTF_8);
+		mvc.perform(upload("drawing", "x.svg", svg)).andExpect(status().isUnsupportedMediaType());
+		mvc.perform(upload("drawing", "empty.pdf", new byte[0])).andExpect(status().isUnsupportedMediaType());
+		mvc.perform(upload("photo", "x.pdf", PDF)).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void uploadRequiresAdminAndScriptHeader() throws Exception {
+		var file = new MockMultipartFile("file", "x.pdf", "application/pdf", PDF);
+		mvc.perform(multipart("/api/admin/files").file(file).param("kind", "datasheet").header("X-Requested-With", "XMLHttpRequest"))
+				.andExpect(status().isUnauthorized());
+		// A cross-site form can send multipart, but not the header
+		mvc.perform(multipart("/api/admin/files").file(file).param("kind", "datasheet").with(httpBasic("admin", "test-pass")))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void downloadRejectsBadPaths() throws Exception {
+		mvc.perform(get("/api/files/datasheets/not-a-uuid.pdf")).andExpect(status().isNotFound());
+		mvc.perform(get("/api/files/secrets/00000000-0000-0000-0000-000000000000.pdf")).andExpect(status().isNotFound());
+		mvc.perform(get("/api/files/datasheets/00000000-0000-0000-0000-000000000000.pdf")).andExpect(status().isNotFound());
+		mvc.perform(get("/api/files/datasheets/..%2F..%2Fetc%2Fpasswd")).andExpect(status().is4xxClientError());
+	}
+
+	@Test
+	void failedTypeCheckLeavesNothingBehind() throws Exception {
+		long before;
+		try (var s = Files.walk(uploads)) { before = s.filter(Files::isRegularFile).count(); }
+		mvc.perform(upload("datasheet", "x.txt", "hello".getBytes(StandardCharsets.UTF_8)))
+				.andExpect(status().isUnsupportedMediaType());
+		try (var s = Files.walk(uploads)) { assertThat(s.filter(Files::isRegularFile).count()).isEqualTo(before); }
+	}
+}

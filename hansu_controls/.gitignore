@@ -1,0 +1,7 @@
+.env
+*.env
+app.env
+*.pem
+*.sql
+*.local.md
+.vscode/

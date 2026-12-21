@@ -1,0 +1,92 @@
+package com.example.store.files;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.io.Resource;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+/** Accepts uploads, names them, and maps between public URLs and storage keys. */
+@Service
+public class FileService {
+
+	/** Public URL prefix of stored files; the frontend and the DB store URLs like /api/files/datasheets/x.pdf. */
+	public static final String URL_PREFIX = "/api/files/";
+
+	private static final Pattern NAME = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.([a-z]+)");
+	private static final Pattern MANAGED_URL = Pattern.compile(Pattern.quote(URL_PREFIX) + "([a-z]+)/(" + NAME.pattern() + ")");
+	private static final Logger log = LoggerFactory.getLogger(FileService.class);
+
+	private final FileStorage storage;
+
+	public FileService(FileStorage storage) {
+		this.storage = storage;
+	}
+
+	public record StoredFile(String url, String originalName, long size, String contentType) {
+	}
+
+	public record Download(Resource resource, FileType type) {
+	}
+
+	public StoredFile store(FileKind kind, MultipartFile file) throws IOException {
+		if (file.isEmpty()) {
+			throw new InvalidFileException("The file is empty");
+		}
+		try (InputStream in = new BufferedInputStream(file.getInputStream())) {
+			in.mark(FileType.HEADER_BYTES);
+			byte[] header = in.readNBytes(FileType.HEADER_BYTES);
+			in.reset();
+
+			FileType type = FileType.detect(header)
+					.filter(kind::accepts)
+					.orElseThrow(() -> new InvalidFileException(
+							"A " + kind.name().toLowerCase() + " must be " + describe(kind)));
+
+			String key = kind.folder() + "/" + UUID.randomUUID() + "." + type.extension();
+			storage.store(key, in);
+			return new StoredFile(URL_PREFIX + key, file.getOriginalFilename(), file.getSize(), type.mediaType());
+		}
+	}
+
+	/** Looks up a file by the folder and name in its URL; empty for anything that isn't a valid stored file. */
+	public Optional<Download> find(String folder, String name) {
+		Matcher m = NAME.matcher(name);
+		if (FileKind.fromFolder(folder).isEmpty() || !m.matches()) {
+			return Optional.empty();
+		}
+		return FileType.fromExtension(m.group(1))
+				.flatMap(type -> storage.load(folder + "/" + name).map(r -> new Download(r, type)));
+	}
+
+	/** True if the URL points at a file stored by this service (rather than an external link). */
+	public static boolean isManaged(String url) {
+		return url != null && MANAGED_URL.matcher(url).matches();
+	}
+
+	/** Deletes a stored file by its URL; external links and missing files are ignored. */
+	public void deleteByUrl(String url) {
+		Matcher m = url == null ? null : MANAGED_URL.matcher(url);
+		if (m == null || !m.matches() || FileKind.fromFolder(m.group(1)).isEmpty()) {
+			return;
+		}
+		try {
+			storage.delete(m.group(1) + "/" + m.group(2));
+		} catch (IOException e) {
+			log.warn("Could not delete {}: {}", url, e.getMessage());
+		}
+	}
+
+	private static String describe(FileKind kind) {
+		return kind.allowed().stream().map(t -> t.name()).sorted().collect(Collectors.joining(", "));
+	}
+}
