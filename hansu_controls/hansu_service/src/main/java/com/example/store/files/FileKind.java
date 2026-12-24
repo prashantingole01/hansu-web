@@ -7,6 +7,7 @@ import java.util.Set;
 /** What an upload is for; decides its folder and which file types are accepted. */
 public enum FileKind {
 
+	CATALOGUE("catalogues", Set.of(FileType.PDF)),
 	DATASHEET("datasheets", Set.of(FileType.PDF)),
 	DRAWING("drawings", Set.of(FileType.PDF, FileType.PNG, FileType.JPEG, FileType.WEBP));
 

@@ -1,14 +1,15 @@
 :root {
-  --text: #4b5563;
-  --text-h: #111827;
+  --text: #374151;
+  --text-h: #1f2328; /* charcoal */
   --muted: #6b7280;
   --bg: #f6f7f9;
   --surface: #fff;
   --border: #e5e7eb;
   --row-hover: #f9fafb;
-  --accent: #1d4ed8;
-  --accent-h: #1e40af;
-  --accent-bg: #eff6ff;
+  /* Brand red from the logo (#ed2029), one shade darker so white button text and red links pass contrast (5.2:1). */
+  --accent: #d71920;
+  --accent-h: #b3141b;
+  --accent-bg: #fdeeee;
   --tag-bg: #f1f5f9;
   --tag-text: #334155;
   --note-bg: #fffbeb;
@@ -18,35 +19,14 @@
   --grid: #eef2f7;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.06);
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --sans: 'Inter Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
 
   font: 15px/1.5 var(--sans);
-  color-scheme: light dark;
+  color-scheme: light; /* the site is always light: the logo is made for a white background */
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #cbd5e1;
-    --text-h: #f8fafc;
-    --muted: #94a3b8;
-    --bg: #0f1115;
-    --surface: #171a21;
-    --border: #2a2f3a;
-    --row-hover: #1c2029;
-    --accent: #60a5fa;
-    --accent-h: #93c5fd;
-    --accent-bg: rgba(96, 165, 250, 0.12);
-    --tag-bg: #232834;
-    --tag-text: #cbd5e1;
-    --note-bg: rgba(252, 211, 77, 0.08);
-    --note-border: rgba(252, 211, 77, 0.4);
-    --sheet: #f8fafc;
-    --shadow: none;
-  }
 }
 
 body {

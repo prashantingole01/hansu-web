@@ -15,7 +15,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 @RestController
 public class FileController {
@@ -27,8 +29,8 @@ public class FileController {
 	}
 
 	/**
-	 * Admin upload. Form fields: file (the file), kind ("datasheet" or "drawing").
-	 * Returns the URL to put in a product's datasheetUrl or drawing.fileUrl.
+	 * Admin upload. Form fields: file (the file), kind ("catalogue", or the parked "datasheet" and "drawing").
+	 * Returns the URL to put in a catalogue's fileUrl (or a product's datasheetUrl / drawingUrl).
 	 */
 	@PostMapping(path = "/api/admin/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<StoredFile> upload(@RequestParam MultipartFile file, @RequestParam String kind) throws IOException {
@@ -36,7 +38,8 @@ public class FileController {
 		try {
 			fileKind = FileKind.valueOf(kind.toUpperCase(Locale.ROOT));
 		} catch (IllegalArgumentException e) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "kind must be 'datasheet' or 'drawing'");
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "kind must be one of: " + Arrays.stream(FileKind.values())
+					.map(k -> k.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", ")));
 		}
 		return ResponseEntity.status(HttpStatus.CREATED).body(files.store(fileKind, file));
 	}

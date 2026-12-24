@@ -1,32 +1,40 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { paths } from '../router'
+import { paths, type AdminRoute } from '../router'
+import { usePageTitle } from '../pageTitle'
 import { signIn, signOut, useSession } from './api'
+import CatalogueListPage from './CatalogueListPage'
+import CatalogueFormPage from './CatalogueFormPage'
 import ProductListPage from './ProductListPage'
 import ProductFormPage from './ProductFormPage'
 
-type AdminRoute = { page: 'admin' } | { page: 'admin-new' } | { page: 'admin-edit'; code: string }
-
 export default function AdminApp({ route }: { route: AdminRoute }) {
+  usePageTitle('Admin | Hansu Controls')
   const session = useSession()
   if (!session) return <LoginPage />
 
   return (
-    <AdminShell username={session.username}>
-      {route.page === 'admin' && <ProductListPage />}
+    <AdminShell username={session.username} route={route}>
+      {route.page === 'admin' && <CatalogueListPage />}
+      {route.page === 'admin-catalogue-new' && <CatalogueFormPage key="new" id={null} />}
+      {route.page === 'admin-catalogue-edit' && <CatalogueFormPage key={route.id} id={route.id} />}
+      {/* Parked product admin (see CLAUDE.md): reachable by URL only. */}
+      {route.page === 'admin-products' && <ProductListPage />}
       {route.page === 'admin-new' && <ProductFormPage key="new" code={null} />}
       {route.page === 'admin-edit' && <ProductFormPage key={route.code} code={route.code} />}
     </AdminShell>
   )
 }
 
-function AdminShell({ username, children }: { username: string; children: ReactNode }) {
+function AdminShell({ username, route, children }: { username: string; route: AdminRoute; children: ReactNode }) {
+  const onCatalogues = route.page === 'admin' || route.page.startsWith('admin-catalogue')
   return (
     <>
       <div className="admin-bar">
         <div className="admin-bar-inner">
-          <a href={paths.admin()} className="admin-brand">Store admin</a>
-          <nav className="admin-nav">
-            <a href={paths.catalog()}>View catalogue</a>
+          <a href={paths.admin()} className="admin-brand">Hansu Controls admin</a>
+          <nav className="admin-nav" aria-label="Admin">
+            <a href={paths.admin()} className="admin-nav-link" aria-current={onCatalogues ? 'page' : undefined}>Catalogues</a>
+            <a href={paths.home()} className="admin-nav-link" target="_blank" rel="noreferrer">View website ↗</a>
             <span className="muted">{username}</span>
             <button type="button" className="link-btn" onClick={signOut}>Sign out</button>
           </nav>
@@ -58,7 +66,7 @@ function LoginPage() {
   return (
     <main className="page login-page">
       <form className="card login-card" onSubmit={submit}>
-        <p className="eyebrow">Store admin</p>
+        <p className="eyebrow">Hansu Controls admin</p>
         <h1>Sign in</h1>
         {error && <p className="form-alert" role="alert">{error}</p>}
         <label className="field">
@@ -70,7 +78,7 @@ function LoginPage() {
           <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required autoFocus />
         </label>
         <button type="submit" className="btn btn-block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <a className="back" href={paths.catalog()}>← Back to catalogue</a>
+        <a className="back" href={paths.home()}>← Back to website</a>
       </form>
     </main>
   )

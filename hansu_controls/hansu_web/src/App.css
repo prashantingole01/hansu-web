@@ -111,12 +111,6 @@
   outline-offset: 2px;
 }
 
-@media (prefers-color-scheme: dark) {
-  .btn:not(.btn-outline) {
-    color: #0b1220;
-  }
-}
-
 .code,
 .code-plain {
   font-family: var(--mono);
@@ -470,12 +464,6 @@
   background: var(--tag-bg);
   color: var(--muted);
 }
-@media (prefers-color-scheme: dark) {
-  .badge-on {
-    color: #4ade80;
-  }
-}
-
 /* Login */
 .login-page {
   display: grid;
@@ -553,15 +541,6 @@ textarea.input {
 .input[aria-invalid='true'] {
   border-color: #dc2626;
 }
-@media (prefers-color-scheme: dark) {
-  .field-error,
-  .req {
-    color: #f87171;
-  }
-  .input[aria-invalid='true'] {
-    border-color: #f87171;
-  }
-}
 .small {
   font-size: 13px;
 }
@@ -609,14 +588,6 @@ textarea.input {
   background: rgba(22, 163, 74, 0.1);
   border: 1px solid rgba(22, 163, 74, 0.35);
   color: #15803d;
-}
-@media (prefers-color-scheme: dark) {
-  .form-alert {
-    color: #fca5a5;
-  }
-  .form-flash {
-    color: #86efac;
-  }
 }
 .login-card .form-alert {
   margin: 0;
@@ -734,4 +705,68 @@ textarea.input {
   max-width: 100%;
   margin: 0 auto;
   background: #fff;
+}
+
+/* ---------- Admin: catalogues ---------- */
+
+.admin-intro {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+.admin-nav-link {
+  color: var(--text-h);
+  text-decoration: none;
+  font-weight: 500;
+}
+.admin-nav-link:hover,
+.admin-nav-link[aria-current='page'] {
+  color: var(--accent);
+}
+.catalogue-admin-table .position {
+  width: 1%;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.catalogue-admin-table .order-cell {
+  width: 1%;
+  white-space: nowrap;
+}
+.order-btn {
+  min-width: 34px;
+  justify-content: center;
+  font-size: 15px;
+}
+.order-btn + .order-btn {
+  margin-left: 6px;
+}
+.btn-ghost.btn-danger:hover {
+  color: #b91c1c;
+}
+.empty-catalogues {
+  flex-direction: column;
+}
+.empty-catalogues p {
+  margin: 0;
+}
+.catalogue-form {
+  max-width: 760px;
+}
+.admin-nav a,
+.admin-nav button {
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .catalogue-admin-table td.position {
+    display: none;
+  }
+  .catalogue-admin-table td.order-cell {
+    display: inline-block;
+    width: auto;
+  }
+  /* Phones: the menu goes on its own line under the brand. */
+  .admin-bar-inner {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
 }

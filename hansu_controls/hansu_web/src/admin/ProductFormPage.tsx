@@ -1,7 +1,8 @@
-import { cloneElement, useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { navigate, paths } from '../router'
 import { useApi } from '../useApi'
 import { LoadError, Loading } from '../components/Status'
+import Field from './Field'
 import FileUpload from './FileUpload'
 import { createProduct, FieldErrors, getProduct, updateProduct, type AdminProduct, type ProductRequest } from './api'
 
@@ -61,7 +62,7 @@ function EditLoader({ code }: { code: string }) {
   if (data === null) {
     return (
       <main className="page">
-        <a className="back" href={paths.admin()}>← All products</a>
+        <a className="back" href={paths.adminProducts()}>← All products</a>
         <h1>Product not found</h1>
         <p className="muted">No product with code <span className="code">{code}</span>. It may have been renamed.</p>
       </main>
@@ -154,13 +155,13 @@ function ProductForm({ initial }: { initial: AdminProduct | null }) {
 
   function cancel() {
     if (dirty && !window.confirm('Discard unsaved changes?')) return
-    navigate(paths.admin())
+    navigate(paths.adminProducts())
   }
 
   return (
     <main className="page">
       <div ref={topRef} />
-      <a className="back" href={paths.admin()}>← All products</a>
+      <a className="back" href={paths.adminProducts()}>← All products</a>
 
       <header className="page-head">
         <div>
@@ -233,28 +234,5 @@ function ProductForm({ initial }: { initial: AdminProduct | null }) {
         </div>
       </form>
     </main>
-  )
-}
-
-function Field({ label, error, hint, required, wide, children }: {
-  label: string
-  error?: string
-  hint?: string
-  required?: boolean
-  wide?: boolean
-  children: ReactElement<{ id?: string; 'aria-describedby'?: string }>
-}) {
-  const id = useId()
-  const noteId = `${id}-note`
-  const note = error ?? hint
-  return (
-    <div className={wide ? 'field wide' : 'field'}>
-      <label className="field-label" htmlFor={id}>
-        {label}
-        {required && <span className="req"><span aria-hidden="true"> *</span><span className="sr-only"> (required)</span></span>}
-      </label>
-      {cloneElement(children, { id, 'aria-describedby': note ? noteId : undefined })}
-      {note && <span id={noteId} className={error ? 'field-error' : 'field-hint'}>{note}</span>}
-    </div>
   )
 }

@@ -1,4 +1,5 @@
-// Client for the admin products API (backend: AdminProductController), plus the admin sign-in state.
+// Client for the admin APIs (backend: AdminCatalogueController, and the parked AdminProductController),
+// plus the admin sign-in state.
 import { useSyncExternalStore } from 'react'
 import { ApiError } from '../data/products'
 
@@ -11,7 +12,7 @@ interface Session {
 }
 
 // Kept in sessionStorage so a reload doesn't sign you out; it is cleared when the tab closes.
-const STORAGE_KEY = 'store.admin.session'
+const STORAGE_KEY = 'hansu.admin.session'
 const listeners = new Set<() => void>()
 let session: Session | null = readStored()
 
@@ -50,7 +51,7 @@ function basicHeader(username: string, password: string) {
 /** Checks the credentials against the API and keeps them if they work. */
 export async function signIn(username: string, password: string): Promise<void> {
   const header = basicHeader(username, password)
-  await request('/api/admin/products', { headers: { Authorization: header } }, false)
+  await request('/api/admin/catalogues', { headers: { Authorization: header } }, false)
   setSession({ username, header })
 }
 
@@ -60,7 +61,7 @@ export function signOut() {
 
 // ---------- Requests ----------
 
-/** 400/409 from the API: `errors` maps request fields (e.g. "code", "datasheetUrl") to messages. */
+/** 400/409 from the API: `errors` maps request fields (e.g. "title", "fileUrl") to messages. */
 export class FieldErrors extends ApiError {
   readonly errors: Record<string, string>
 
@@ -79,6 +80,7 @@ async function request<T>(path: string, init: RequestInit = {}, useSession = tru
   if (useSession && session) headers.set('Authorization', session.header)
 
   const res = await fetch(path, { ...init, headers })
+  if (res.status === 204) return undefined as T
   if (res.ok) return (await res.json()) as T
 
   if (res.status === 401) {
@@ -91,7 +93,71 @@ async function request<T>(path: string, init: RequestInit = {}, useSession = tru
   throw new ApiError(res.status, message)
 }
 
-// ---------- Types ----------
+// ---------- Catalogues ----------
+
+export interface AdminCatalogue {
+  id: number
+  title: string
+  /** The uploaded PDF (/api/files/catalogues/…); send it back unchanged to keep the file. */
+  fileUrl: string
+  /** Where the public site serves the PDF, under the catalogue's title. */
+  publicUrl: string
+  sizeBytes: number
+  createdAt: string | null
+}
+
+export interface CatalogueRequest {
+  title: string
+  fileUrl: string
+}
+
+/** Every catalogue in page order. */
+export function listCatalogues(signal?: AbortSignal) {
+  return request<AdminCatalogue[]>('/api/admin/catalogues', { signal })
+}
+
+/** Resolves to null when there is no catalogue with this id. */
+export async function getCatalogue(id: number, signal?: AbortSignal): Promise<AdminCatalogue | null> {
+  try {
+    return await request<AdminCatalogue>(`/api/admin/catalogues/${id}`, { signal })
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null
+    throw e
+  }
+}
+
+/** Adds a catalogue at the end of the list. */
+export function createCatalogue(body: CatalogueRequest) {
+  return request<AdminCatalogue>('/api/admin/catalogues', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function updateCatalogue(id: number, body: CatalogueRequest) {
+  return request<AdminCatalogue>(`/api/admin/catalogues/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+/** Removes the catalogue from the site and deletes its PDF. */
+export function deleteCatalogue(id: number) {
+  return request<void>(`/api/admin/catalogues/${id}`, { method: 'DELETE' })
+}
+
+/** Saves a new page order. `ids` must list every catalogue once; the API answers 409 if the list changed meanwhile. */
+export function reorderCatalogues(ids: number[]) {
+  return request<AdminCatalogue[]>('/api/admin/catalogues/order', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  })
+}
+
+// ---------- Products (parked) ----------
 
 export interface AdminProductSummary {
   code: string
@@ -124,7 +190,7 @@ export interface ProductRequest {
 
 // ---------- Uploads ----------
 
-export type FileKind = 'datasheet' | 'drawing'
+export type FileKind = 'catalogue' | 'datasheet' | 'drawing'
 
 export interface UploadedFile {
   url: string

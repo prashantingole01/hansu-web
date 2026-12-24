@@ -68,6 +68,15 @@ public class FileService {
 				.flatMap(type -> storage.load(folder + "/" + name).map(r -> new Download(r, type)));
 	}
 
+	/** The stored file behind a URL returned by {@link #store}, if it is of this kind and still exists. */
+	public Optional<Download> findByUrl(FileKind kind, String url) {
+		Matcher m = url == null ? null : MANAGED_URL.matcher(url);
+		if (m == null || !m.matches() || !m.group(1).equals(kind.folder())) {
+			return Optional.empty();
+		}
+		return find(m.group(1), m.group(2)).filter(d -> kind.accepts(d.type()));
+	}
+
 	/** True if the URL points at a file stored by this service (rather than an external link). */
 	public static boolean isManaged(String url) {
 		return url != null && MANAGED_URL.matcher(url).matches();

@@ -1,7 +1,9 @@
 import { fetchProduct } from './data/products'
-import { paths, useRoute } from './router'
+import { isAdminRoute, paths, useRoute } from './router'
 import { useApi } from './useApi'
 import CatalogPage from './pages/CatalogPage'
+import HomePage from './pages/HomePage'
+import CataloguesPage from './pages/CataloguesPage'
 import AdminApp from './admin/AdminApp'
 import DatasheetPage from './pages/DatasheetPage'
 import DrawingPage from './pages/DrawingPage'
@@ -11,8 +13,10 @@ import './App.css'
 
 function App() {
   const route = useRoute()
+  if (route.page === 'home') return <HomePage />
+  if (route.page === 'catalogues') return <CataloguesPage />
   if (route.page === 'catalog') return <CatalogPage />
-  if (route.page === 'admin' || route.page === 'admin-new' || route.page === 'admin-edit') return <AdminApp route={route} />
+  if (isAdminRoute(route)) return <AdminApp route={route} />
   return <ProductPage code={route.code} view={route.page} />
 }
 

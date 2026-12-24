@@ -19,7 +19,8 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
 	/**
-	 * Public: reading the catalogue. Admin: everything under /api/admin (HTTP Basic).
+	 * Public: reading the catalogue list and its PDFs (plus the parked product catalogue).
+	 * Admin: everything under /api/admin (HTTP Basic).
 	 * <p>
 	 * CSRF: sessions are stateless, and writes to /api must carry the header
 	 * "X-Requested-With: XMLHttpRequest". A cross-site page cannot add a custom header without
@@ -30,7 +31,8 @@ public class SecurityConfig {
 	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		return http
 				.authorizeHttpRequests(auth -> auth
-						.requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**", "/api/files/**").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/catalogues", "/api/catalogues/**", "/api/files/**").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**").permitAll()
 						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 						.requestMatchers("/actuator/health", "/error").permitAll()
 						.anyRequest().authenticated())

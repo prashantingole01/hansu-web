@@ -68,6 +68,17 @@ class FileControllerTest {
 	}
 
 	@Test
+	void cataloguesArePdfOnly() throws Exception {
+		mvc.perform(upload("catalogue", "Flameproof catalogue.pdf", PDF))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.matchesPattern("/api/files/catalogues/[0-9a-f-]{36}\\.pdf")))
+				.andExpect(jsonPath("$.size").value(PDF.length));
+		mvc.perform(upload("catalogue", "photo.pdf", PNG))
+				.andExpect(status().isUnsupportedMediaType())
+				.andExpect(jsonPath("$.errors.file").value("A catalogue must be PDF"));
+	}
+
+	@Test
 	void typeComesFromContentNotName() throws Exception {
 		// A PNG renamed to .pdf is still a PNG: allowed as a drawing, stored as .png
 		mvc.perform(upload("drawing", "fake.pdf", PNG))

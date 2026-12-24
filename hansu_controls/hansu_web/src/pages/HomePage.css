@@ -1,0 +1,139 @@
+/* Home page body: one tab per product group under the "Our Products" heading, then the open group's products.
+   The page frame (site-page, site-container, site-page-head), top bar, header and footer are in components/site.css.
+   Class names start with product- because App.css already has .tabs/.tab for the admin.
+   Products are 4 per row on desktop and tablet, so no group ends with a lone card (7 = 4 + 3), and 2 per row
+   on phones. The photos are 240px squares; desktop cards are about 280px, a small enlargement. */
+
+.product-tabs {
+  display: flex;
+  gap: 28px;
+  overflow-x: auto; /* scrolls sideways on narrow phones if more groups are added */
+  scrollbar-width: none;
+}
+.product-tabs::-webkit-scrollbar {
+  display: none;
+}
+.product-tab {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 2px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+.product-tab:hover {
+  color: var(--text-h);
+  border-bottom-color: var(--site-line);
+}
+.product-tab[aria-selected='true'] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.product-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 4px 4px 0 0;
+}
+
+.product-panels {
+  padding-top: 32px;
+  padding-bottom: 64px;
+}
+/* Short fade when a tab opens its panel (the animation restarts each time a panel stops being hidden). */
+.product-panel:not([hidden]) {
+  animation: panel-in 0.25s ease-out;
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-panel:not([hidden]) {
+    animation: none;
+  }
+}
+.product-panel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+  border-radius: 12px;
+}
+
+.product-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+.product-grid > li {
+  display: flex;
+}
+.product-card {
+  flex: 1;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--site-line);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+.product-card:hover {
+  border-color: #b6c3d1;
+  box-shadow: 0 4px 14px rgba(17, 24, 39, 0.08);
+}
+.product-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: contain; /* never crop a product */
+  background: #fff;
+}
+.product-card figcaption {
+  flex: 1;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--site-line);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text-h);
+}
+
+@media (max-width: 760px) {
+  /* Tabs share the full width on phones. */
+  .product-tabs {
+    gap: 0;
+  }
+  .product-tab {
+    flex: 1 0 auto;
+    padding: 12px 8px;
+    font-size: 14px;
+  }
+  .product-panels {
+    padding-top: 24px;
+    padding-bottom: 48px;
+  }
+  .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .product-card figcaption {
+    padding: 9px 10px 11px;
+    font-size: 13px;
+  }
+}

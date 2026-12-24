@@ -3,6 +3,7 @@ import { isPdf } from '../data/products'
 import { FieldErrors, isUploadedUrl, MAX_UPLOAD_BYTES, uploadFile, type FileKind } from './api'
 
 const ACCEPT: Record<FileKind, { mime: string[]; label: string }> = {
+  catalogue: { mime: ['application/pdf'], label: 'PDF' },
   datasheet: { mime: ['application/pdf'], label: 'PDF' },
   drawing: { mime: ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'], label: 'PDF, PNG, JPEG or WebP' },
 }

@@ -53,6 +53,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		return body;
 	}
 
+	@ExceptionHandler(InvalidFieldException.class)
+	ProblemDetail invalidField(InvalidFieldException ex) {
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+		body.setProperty("errors", Map.of(ex.getField(), ex.getMessage()));
+		return body;
+	}
+
 	@ExceptionHandler(InvalidFileException.class)
 	ProblemDetail invalidFile(InvalidFileException ex) {
 		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ex.getMessage());
