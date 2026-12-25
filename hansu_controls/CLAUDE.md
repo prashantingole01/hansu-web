@@ -1,14 +1,28 @@
 # Hansu Controls website
 
-Company website for Hansu Controls: a home page, a list of product catalogue PDFs, and an About Us page,
-all editable by the client's team from an admin panel.
+Company website for Hansu Controls: a home page and a list of product catalogue PDFs, editable by the client's
+team from an admin panel. An About Us page may follow later.
 
-## Current scope: Phase 1
-Phase 1 is the work we're doing now. The quote is in Claude Docs ("Quotation: Phase 1 - Hansu Controls Website";
-the "Version 2 (23 Dec 2026)" tab is current, "Version 1" is kept for reference):
-₹2,00,000 on the standard plan (₹2,20,000 or ₹2,40,000 if the client holds back 10%; Version 1 was ₹1,60,000),
-live 3 weeks (15 working days) after the advance, working demo on day 10.
-Build only what the quote lists. Anything else is a change request.
+## Current scope: Phase 1 = home page + catalogue list
+Decided 2026-12-25: Phase 1 is the "Home + catalogue list" tier, ₹1,20,000, 50% advance and 50% at go-live
+(no demo instalment, nothing held back). Included extras: 3 months of defect fixes, the admin guide, a recorded
+one-hour training, and uploading their 14 catalogues. About Us is not in Phase 1 (later, quoted separately).
+The quote in Claude Docs ("Quotation: Phase 1 - Hansu Controls Website") still shows Version 2 (₹2,00,000 with
+About Us); its wording for the home page, catalogue list, admin and hosting is what this tier covers.
+Build only what this scope lists. Anything else is a change request, built on `unpaid-extras` (see Branches).
+
+## Branches: paid and unpaid work
+- `main` holds only the paid scope. It is what goes on the client's server, and what they get at handover.
+- `unpaid-extras` = `main` + work the client hasn't paid for. Today that is the earlier product catalogue (product
+  list, datasheet and drawing pages, admin product screens, `/api/products`), restored there by reverting commit
+  618f531 ("Remove the product catalogue…"). Tag `v0-product-catalogue` still holds the original build.
+- Paid work goes on `main`. Afterwards, merge `main` into `unpaid-extras` to keep it current.
+- Unpaid work (a change request, or About Us before it's paid) goes on `unpaid-extras` or a branch from it.
+- Never merge `unpaid-extras` into `main` until the client pays. Then merge or cherry-pick just the paid feature.
+- Keep this file the same on both branches: change it on `main` and merge.
+- `main`'s git history still contains the product catalogue (first commit). At handover, give the client the files
+  of `main` in a fresh repository, not this repository with its history.
+- `phase1-home-and-catalogues` is retired (merged into `main`).
 
 ### Built so far: home page, catalogue list, admin sign-in, clean page addresses
 Home page, editable from admin (decided 2026-12-24):
@@ -50,37 +64,34 @@ Still to do:
   original product photos (the current ones are cut from their product sheet and enlarged), photos for the two
   products that only have dimension drawings (WP Start Stop PB Station, FRP PB Station with Ammeter), and the
   official ISO badge files (replaced in `public/badges/`, not through admin).
-- Don't start About Us or its admin screens yet.
+- Go-live: the Mumbai server, HTTPS on their domain, daily backups, uptime monitoring, Google Search Console.
+- Deliverables: admin guide (PDF), recorded one-hour training, hosting and domain in the client's name.
+- Don't start About Us or its admin screens (not paid).
 
-### Full Phase 1 (later)
+### Phase 1 scope in full
 Public website:
 - Home page with a header showing the company logo, name, address, email addresses and phone numbers, plus product photos
 - Catalogue list of the client's 14 product catalogue PDFs; each opens in the browser and can be downloaded
-- About Us page (quote Version 2, 23 Dec 2026):
-  - Fixed sections, not edited from admin: brief history, type of manufacturing, key persons, product list
-  - From admin: manufacturing and testing facilities (name, description, photo), machines (name, make and model,
-    specification or capacity, quantity) and the customer list (name, logo, industry)
 - Works on desktop, tablet and mobile; English only
 
 Admin panel:
 - Secure sign-in, with a screen to change the password
 - Edit company details and product images; changes show on the site straight away
 - Add, edit and remove catalogues, and upload each catalogue file (up to 20 MB)
-- Add, edit and delete facilities, machines and customers shown on About Us (the fixed sections stay out of admin)
 
 Hosting: one cloud server in Mumbai (for example AWS Lightsail) running the app, MySQL and the uploaded files,
 with HTTPS on the client's existing domain, daily backups, uptime monitoring,
 clean page addresses and page titles, and Google Search Console.
 
-Not in Phase 1: product filters, datasheet and drawing pages, offline downloads, enquiry forms, email
+Built beyond the quote's wording and kept in the paid scope (decided 2026-12-25): product tab management, catalogue
+reordering, and the footer's registration numbers, ISO badges and map link.
+
+Not in Phase 1: About Us, product filters, datasheet and drawing pages, offline downloads, enquiry forms, email
 notifications, online ordering or prices, ERP/CRM integration, logo design or content writing.
 
-## Parked work: product catalogue
-Tag `v0-product-catalogue` holds the earlier product catalogue build: products with code and material,
-datasheet and drawing pages, and admin product editing. On `main` that code stays in place but is turned off:
-- Don't link its pages (`datasheet`, `drawing`, admin product screens) from the Phase 1 site.
-- Don't delete the `product/` package or the `products` tables. Later phases may bring the pages back.
-- Phase 1 catalogues are a new entity (title, PDF file, display order), not `Product`.
+About Us, if the client buys it later (quote Version 2, 23 Dec 2026): fixed sections (brief history, type of
+manufacturing, key persons, product list), plus admin screens for facilities (name, description, photo), machines
+(name, make and model, specification or capacity, quantity) and customers (name, logo, industry).
 
 ## Layout
 - `hansu_service/`: Spring Boot 4 backend, Java 21, Maven wrapper. Package: `com.example.store`
@@ -95,19 +106,22 @@ datasheet and drawing pages, and admin product editing. On `main` that code stay
     and `PUT /api/admin/account/password`
   - `config/`: security (HTTP Basic on `/api/admin/**`, users from `account/`), API error handling, serving the
     built website (`WebsiteConfig`)
-  - `product/`: parked product catalogue code (see above)
+  - On `unpaid-extras` only: `product/` (the product catalogue API) and the datasheet and drawing upload kinds
+  - `db/migration/V1`–`V3` create the product tables. They stay on `main` too (Flyway's history can't lose them),
+    unused there.
 - `hansu_web/`: React 19 + TypeScript + Vite frontend
   - `src/pages/`: public pages
   - `src/components/SiteHeader.tsx`, `SiteFooter.tsx`, `site.css`: top bar, sticky header (logo + menu) and footer, shared by every public page. Add new pages to the `NAV` list in `SiteHeader.tsx`.
   - `src/data/site.ts`: `useSite()` loads `/api/site` once per page load, shared by the header, footer and home page; phone and map link helpers
   - `src/data/company.ts`: the details admin doesn't edit: tagline, ISO standard and badges, registration numbers
   - `src/data/catalogues.ts`: public catalogue list client (`/api/catalogues`), size and file name helpers
+  - `src/data/http.ts`: `ApiError`, `getJson` and `isPdf`, shared by the API clients
   - `src/pageTitle.ts`: per-page browser tab titles (the site is one HTML page)
   - Shared page frame classes (`site-page`, `site-container`, `site-page-head`) live in `site.css`
   - `src/admin/`: admin panel. Menu, in this order: Company (`/admin/company`), Products (`/admin/photos`, the home
     page tabs), Catalogues (`/admin`, also the page that opens after sign-in), then Change password
-    (`/admin/password`) beside the user name. The parked product admin is at `/admin/products` (not linked). On the
-    Products screen, messages about a tab show inside that tab's section.
+    (`/admin/password`) beside the user name. On the Products screen, messages about a tab show inside that tab's
+    section. On `unpaid-extras`, the product catalogue admin is at `/admin/products` (not linked).
   - `src/router.ts`: page addresses (`paths` builds them, `parse` reads them). A plain `<a href="/...">` inside the
     site moves without a page reload; links to `/api/`, files, other sites or new tabs are left to the browser.
 
