@@ -105,7 +105,7 @@ public class ProductPhotoService {
 		long count = photos.countByGroup_Id(id);
 		if (count > 0) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "The tab \"" + found.get().getName() + "\" still has "
-					+ count + (count == 1 ? " product" : " products") + ". Move them to another tab or delete them first.");
+					+ count + (count == 1 ? " product" : " products") + ". Delete them first.");
 		}
 		groups.delete(found.get());
 		groups.flush();
@@ -135,22 +135,20 @@ public class ProductPhotoService {
 		return AdminPhoto.from(p);
 	}
 
-	/** Changes the name, photo and/or tab. Empty when there is no such product. */
+	/** Changes the name and/or photo; the tab stays the same. Empty when there is no such product. */
 	public Optional<AdminPhoto> updatePhoto(long id, PhotoRequest req) {
 		Optional<ProductPhoto> found = photos.findById(id);
 		if (found.isEmpty()) {
 			return Optional.empty();
 		}
 		ProductPhoto p = found.get();
+		if (!p.getGroup().getId().equals(req.groupId())) {
+			throw new InvalidFieldException("groupId", "A product can't be moved to another tab.");
+		}
 		String oldUrl = p.getImageUrl();
 		boolean newPhoto = !oldUrl.equals(req.imageUrl());
 		if (newPhoto) {
 			requireUploadedPhoto(req.imageUrl());
-		}
-		if (!p.getGroup().getId().equals(req.groupId())) {
-			ProductGroup group = requireGroup(req.groupId());
-			p.setSortOrder(photos.findMaxSortOrder(group.getId()) + 1);
-			p.setGroup(group);
 		}
 		p.setName(req.name().trim());
 		p.setImageUrl(req.imageUrl());

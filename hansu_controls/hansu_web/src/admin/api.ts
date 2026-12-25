@@ -212,7 +212,7 @@ export function createPhoto(body: PhotoRequest) {
   return request<AdminPhoto>('/api/admin/product-photos', jsonBody('POST', body))
 }
 
-/** A product moved to another tab goes to the end of that tab. */
+/** Saves the name and photo. `groupId` must be the product's current tab: products can't change tabs. */
 export function updatePhoto(id: number, body: PhotoRequest) {
   return request<AdminPhoto>(`/api/admin/product-photos/${id}`, jsonBody('PUT', body))
 }
