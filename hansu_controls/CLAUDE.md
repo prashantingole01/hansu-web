@@ -23,6 +23,10 @@ Build only what this scope lists. Anything else is a change request, built on `u
   - The change-password screen (decided 2026-12-25): `/admin/password`, its "Change password" link in the admin
     menu, and `GET /api/admin/account` and `PUT /api/admin/account/password`: revert of 713a2cc. The quote still
     lists "a screen to change the password"; the user chose not to update the quote.
+  - Moving products between tabs (decided 2026-12-25): the Tab dropdown on the Edit product form, and
+    `PUT /api/admin/product-photos/{id}` accepting a new `groupId` (the product goes to the end of that tab):
+    revert of bf9b9c5. On `main` the Edit form shows the tab as text and the API answers 400 to a different
+    `groupId`; the Add product form still has the Tab dropdown.
 - Paid work goes on `main`. Afterwards, merge `main` into `unpaid-extras` to keep it current.
 - Unpaid work (a change request, or About Us before it's paid) goes on `unpaid-extras` or a branch from it.
 - Never merge `unpaid-extras` into `main` until the client pays. Then merge or cherry-pick just the paid feature.
@@ -37,8 +41,8 @@ Home page, editable from admin (decided 2026-12-24):
   Admin screen `/admin/company`. Only these are editable: the tagline, ISO text and badges, and registration numbers
   (GSTIN, GeM, Udyam) stay fixed in `src/data/company.ts`.
 - Product photos are tabs with products (name + photo), also from `/api/site`. Admin screen `/admin/photos`: add,
-  rename and delete tabs; add, edit, move between tabs and delete products. New tabs and products go at the end
-  (reordering is on `unpaid-extras`). A tab can only be deleted once it is empty; empty tabs are hidden on the website.
+  rename and delete tabs; add, edit (name and photo) and delete products. A product stays in the tab it was added to.
+  New tabs and products go at the end (reordering and moving between tabs are on `unpaid-extras`). A tab can only be deleted once it is empty; empty tabs are hidden on the website.
 - Backend: `site/` package, tables `company_details` (one row), `product_groups`, `product_photos`
   (`V5__home_page.sql`, seeded with the old static data). Seeded logo and photos point at the frontend's own files
   (`/logo.png`, `/products/...`) until the admin uploads replacements.
@@ -93,8 +97,8 @@ with HTTPS on the client's existing domain, daily backups, uptime monitoring,
 clean page addresses and page titles, and Google Search Console.
 
 Built beyond the quote's wording and kept in the paid scope (decided 2026-12-25): product tab management (add,
-rename, delete tabs; add, move, delete products) and the footer's registration numbers, ISO badges and map link.
-Reordering was moved to `unpaid-extras` the same day.
+rename, delete tabs; add, delete products) and the footer's registration numbers, ISO badges and map link.
+Reordering and moving products between tabs were moved to `unpaid-extras` the same day.
 
 Not in Phase 1: About Us, product filters, datasheet and drawing pages, offline downloads, enquiry forms, email
 notifications, online ordering or prices, ERP/CRM integration, logo design or content writing.
