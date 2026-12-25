@@ -13,9 +13,13 @@ Build only what this scope lists. Anything else is a change request, built on `u
 
 ## Branches: paid and unpaid work
 - `main` holds only the paid scope. It is what goes on the client's server, and what they get at handover.
-- `unpaid-extras` = `main` + work the client hasn't paid for. Today that is the earlier product catalogue (product
-  list, datasheet and drawing pages, admin product screens, `/api/products`), restored there by reverting commit
-  618f531 ("Remove the product catalogue…"). Tag `v0-product-catalogue` still holds the original build.
+- `unpaid-extras` = `main` + work the client hasn't paid for, each restored there by reverting the commit that
+  removed it from `main`:
+  - The earlier product catalogue (product list, datasheet and drawing pages, admin product screens,
+    `/api/products`): revert of 618f531. Tag `v0-product-catalogue` still holds the original build.
+  - Reordering (decided 2026-12-25): the ← → tab arrows and ↑ ↓ product arrows on `/admin/photos`, the ↑ ↓
+    catalogue arrows on `/admin`, and `PUT /api/admin/catalogues/order`, `/api/admin/product-groups/order` and
+    `/api/admin/product-groups/{id}/order`: revert of a34278a. On `main`, everything keeps the order it was added in.
 - Paid work goes on `main`. Afterwards, merge `main` into `unpaid-extras` to keep it current.
 - Unpaid work (a change request, or About Us before it's paid) goes on `unpaid-extras` or a branch from it.
 - Never merge `unpaid-extras` into `main` until the client pays. Then merge or cherry-pick just the paid feature.
@@ -30,8 +34,8 @@ Home page, editable from admin (decided 2026-12-24):
   Admin screen `/admin/company`. Only these are editable: the tagline, ISO text and badges, and registration numbers
   (GSTIN, GeM, Udyam) stay fixed in `src/data/company.ts`.
 - Product photos are tabs with products (name + photo), also from `/api/site`. Admin screen `/admin/photos`: add,
-  rename, reorder and delete tabs; add, edit, move between tabs, reorder and delete products. A tab can only be deleted
-  once it is empty; empty tabs are hidden on the website.
+  rename and delete tabs; add, edit, move between tabs and delete products. New tabs and products go at the end
+  (reordering is on `unpaid-extras`). A tab can only be deleted once it is empty; empty tabs are hidden on the website.
 - Backend: `site/` package, tables `company_details` (one row), `product_groups`, `product_photos`
   (`V5__home_page.sql`, seeded with the old static data). Seeded logo and photos point at the frontend's own files
   (`/logo.png`, `/products/...`) until the admin uploads replacements.
@@ -40,8 +44,8 @@ Catalogue list, built end to end:
 - Public page at `/catalogues`: one row per PDF with View (opens in a new tab) and Download, loaded from `/api/catalogues`.
 - Backend: `catalogue/` package, `catalogues` table (`V4__catalogues.sql`), PDFs stored through `FileService` in the
   `catalogues` folder, 20 MB limit.
-- Admin screen at `/admin`: list in page order with up/down buttons, Edit, View and Delete; add/edit form with Title
-  and PDF (Browse, then Upload, then Save). New catalogues go at the bottom.
+- Admin screen at `/admin`: list in page order with Edit, View and Delete; add/edit form with Title and PDF (Browse,
+  then Upload, then Save). New catalogues go at the bottom (reordering is on `unpaid-extras`).
 
 Admin sign-in (decided 2026-12-24):
 - One admin user in the `admin_users` table (`V6__admin_users.sql`, `account/` package), password stored as bcrypt.
@@ -83,8 +87,9 @@ Hosting: one cloud server in Mumbai (for example AWS Lightsail) running the app,
 with HTTPS on the client's existing domain, daily backups, uptime monitoring,
 clean page addresses and page titles, and Google Search Console.
 
-Built beyond the quote's wording and kept in the paid scope (decided 2026-12-25): product tab management, catalogue
-reordering, and the footer's registration numbers, ISO badges and map link.
+Built beyond the quote's wording and kept in the paid scope (decided 2026-12-25): product tab management (add,
+rename, delete tabs; add, move, delete products) and the footer's registration numbers, ISO badges and map link.
+Reordering was moved to `unpaid-extras` the same day.
 
 Not in Phase 1: About Us, product filters, datasheet and drawing pages, offline downloads, enquiry forms, email
 notifications, online ordering or prices, ERP/CRM integration, logo design or content writing.
@@ -96,10 +101,9 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
 ## Layout
 - `hansu_service/`: Spring Boot 4 backend, Java 21, Maven wrapper. Package: `com.example.store`
   - `site/`: home page content. Public `GET /api/site` (company details + tabs with products, no-cache); admin
-    `/api/admin/company`, `/api/admin/product-groups` (tabs, their order, and each tab's product order) and
-    `/api/admin/product-photos`
+    `/api/admin/company`, `/api/admin/product-groups` (tabs) and `/api/admin/product-photos`
   - `catalogue/`: Phase 1 catalogue list. Public `GET /api/catalogues` and `GET /api/catalogues/{id}/{name}.pdf`
-    (serves the PDF under its title); admin CRUD and `PUT /api/admin/catalogues/order` under `/api/admin/catalogues`
+    (serves the PDF under its title); admin CRUD under `/api/admin/catalogues`
   - `files/`: file upload and storage (`FileStorage` interface, `LocalFileStorage` implementation). Each `FileKind`
     has its own folder, types and size limit: catalogue PDFs 20 MB, logo 2 MB, product photos 5 MB (PNG, JPEG, WebP).
   - `account/`: the admin user (`admin_users`), first-start creation (`AdminBootstrap`), `GET /api/admin/account`
