@@ -20,6 +20,9 @@ Build only what this scope lists. Anything else is a change request, built on `u
   - Reordering (decided 2026-12-25): the ← → tab arrows and ↑ ↓ product arrows on `/admin/photos`, the ↑ ↓
     catalogue arrows on `/admin`, and `PUT /api/admin/catalogues/order`, `/api/admin/product-groups/order` and
     `/api/admin/product-groups/{id}/order`: revert of a34278a. On `main`, everything keeps the order it was added in.
+  - The change-password screen (decided 2026-12-25): `/admin/password`, its "Change password" link in the admin
+    menu, and `GET /api/admin/account` and `PUT /api/admin/account/password`: revert of 713a2cc. The quote still
+    lists "a screen to change the password"; the user chose not to update the quote.
 - Paid work goes on `main`. Afterwards, merge `main` into `unpaid-extras` to keep it current.
 - Unpaid work (a change request, or About Us before it's paid) goes on `unpaid-extras` or a branch from it.
 - Never merge `unpaid-extras` into `main` until the client pays. Then merge or cherry-pick just the paid feature.
@@ -51,9 +54,11 @@ Admin sign-in (decided 2026-12-24):
 - One admin user in the `admin_users` table (`V6__admin_users.sql`, `account/` package), password stored as bcrypt.
   On a start with an empty table, the app creates it from `ADMIN_USERNAME` (default `admin`) and `ADMIN_PASSWORD`
   (`admin-dev` in dev), and refuses to start if `ADMIN_PASSWORD` is empty. Once the user exists, both are ignored.
-- Change-password screen at `/admin/password` (linked in the admin menu): asks for the current password; the new one
-  must be 12 to 64 characters, differ from the current one and not contain the username.
-- No "forgot password" (decided). To reset: delete the `admin_users` row and restart with `ADMIN_PASSWORD` set.
+- On `main` there is no change-password screen. To change or reset the password: delete the `admin_users` row and
+  restart with a new `ADMIN_PASSWORD`. A first password under 12 characters gets a warning in the log.
+- On `unpaid-extras`, the change-password screen at `/admin/password` (linked in the admin menu) asks for the
+  current password; the new one must be 12 to 64 characters, differ from the current one and not contain the username.
+- No "forgot password" (decided).
 
 Clean page addresses:
 - `src/router.ts` uses the History API: `/catalogues`, `/admin/photos/3`, no `#/` (the site was never live with
@@ -79,7 +84,7 @@ Public website:
 - Works on desktop, tablet and mobile; English only
 
 Admin panel:
-- Secure sign-in, with a screen to change the password
+- Secure sign-in, with a screen to change the password (the screen is on `unpaid-extras`, see Branches)
 - Edit company details and product images; changes show on the site straight away
 - Add, edit and remove catalogues, and upload each catalogue file (up to 20 MB)
 
@@ -106,8 +111,8 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
     (serves the PDF under its title); admin CRUD under `/api/admin/catalogues`
   - `files/`: file upload and storage (`FileStorage` interface, `LocalFileStorage` implementation). Each `FileKind`
     has its own folder, types and size limit: catalogue PDFs 20 MB, logo 2 MB, product photos 5 MB (PNG, JPEG, WebP).
-  - `account/`: the admin user (`admin_users`), first-start creation (`AdminBootstrap`), `GET /api/admin/account`
-    and `PUT /api/admin/account/password`
+  - `account/`: the admin user (`admin_users`) and first-start creation (`AdminBootstrap`). On `unpaid-extras` also
+    `GET /api/admin/account` and `PUT /api/admin/account/password`
   - `config/`: security (HTTP Basic on `/api/admin/**`, users from `account/`), API error handling, serving the
     built website (`WebsiteConfig`)
   - On `unpaid-extras` only: `product/` (the product catalogue API) and the datasheet and drawing upload kinds
@@ -123,9 +128,9 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
   - `src/pageTitle.ts`: per-page browser tab titles (the site is one HTML page)
   - Shared page frame classes (`site-page`, `site-container`, `site-page-head`) live in `site.css`
   - `src/admin/`: admin panel. Menu, in this order: Company (`/admin/company`), Products (`/admin/photos`, the home
-    page tabs), Catalogues (`/admin`, also the page that opens after sign-in), then Change password
-    (`/admin/password`) beside the user name. On the Products screen, messages about a tab show inside that tab's
-    section. On `unpaid-extras`, the product catalogue admin is at `/admin/products` (not linked).
+    page tabs), Catalogues (`/admin`, also the page that opens after sign-in), then the user name and Sign out
+    (`unpaid-extras` adds Change password, `/admin/password`). On the Products screen, messages about a tab show
+    inside that tab's section. On `unpaid-extras`, the product catalogue admin is at `/admin/products` (not linked).
   - `src/router.ts`: page addresses (`paths` builds them, `parse` reads them). A plain `<a href="/...">` inside the
     site moves without a page reload; links to `/api/`, files, other sites or new tabs are left to the browser.
 
