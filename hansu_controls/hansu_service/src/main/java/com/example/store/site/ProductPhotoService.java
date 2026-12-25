@@ -14,12 +14,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /** The home page tabs and the product photos in them. */
@@ -112,18 +109,6 @@ public class ProductPhotoService {
 		return true;
 	}
 
-	/** Puts the tabs in the given order. ids must list every tab once, or nothing changes and the answer is 409. */
-	public List<AdminGroup> reorderGroups(List<Long> ids) {
-		List<ProductGroup> all = groups.findAllByOrderBySortOrderAscIdAsc();
-		Map<Long, ProductGroup> byId = all.stream().collect(Collectors.toMap(ProductGroup::getId, Function.identity()));
-		requireSameIds(ids, byId.keySet(), "The list of tabs has changed");
-		for (int i = 0; i < ids.size(); i++) {
-			byId.get(ids.get(i)).setSortOrder(i + 1);
-		}
-		groups.flush();
-		return list();
-	}
-
 	// ---------- Photos ----------
 
 	/** Adds a product at the end of its tab. */
@@ -173,21 +158,6 @@ public class ProductPhotoService {
 		return true;
 	}
 
-	/** Puts one tab's products in the given order. ids must list every product in the tab once, or the answer is 409. */
-	public Optional<List<AdminPhoto>> reorderPhotos(long groupId, List<Long> ids) {
-		if (!groups.existsById(groupId)) {
-			return Optional.empty();
-		}
-		List<ProductPhoto> inGroup = photos.findByGroup_IdOrderBySortOrderAscIdAsc(groupId);
-		Map<Long, ProductPhoto> byId = inGroup.stream().collect(Collectors.toMap(ProductPhoto::getId, Function.identity()));
-		requireSameIds(ids, byId.keySet(), "The products in this tab have changed");
-		for (int i = 0; i < ids.size(); i++) {
-			byId.get(ids.get(i)).setSortOrder(i + 1);
-		}
-		photos.flush();
-		return Optional.of(ids.stream().map(byId::get).map(AdminPhoto::from).toList());
-	}
-
 	// ---------- Helpers ----------
 
 	private Map<Long, List<ProductPhoto>> photosByGroup() {
@@ -219,14 +189,6 @@ public class ProductPhotoService {
 	}
 
 	/** whatChanged: the start of the 409 message, e.g. "The list of tabs has changed". */
-	private static void requireSameIds(List<Long> ids, Set<Long> current, String whatChanged) {
-		Set<Long> given = new HashSet<>(ids);
-		if (given.size() != ids.size() || !given.equals(current)) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT,
-					whatChanged + " since this page was loaded. Reload the page and try again.");
-		}
-	}
-
 	private static InvalidFieldException duplicateName(String name) {
 		return new InvalidFieldException("name", "There is already a tab called \"" + name + "\".");
 	}

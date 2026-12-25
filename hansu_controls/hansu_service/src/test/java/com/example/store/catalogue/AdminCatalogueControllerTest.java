@@ -9,12 +9,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,7 +20,6 @@ import java.util.Optional;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -62,8 +59,6 @@ class AdminCatalogueControllerTest {
 				.contentType(MediaType.APPLICATION_JSON).content(VALID)).andExpect(status().isUnauthorized());
 		mvc.perform(delete("/api/admin/catalogues/1").header("X-Requested-With", "XMLHttpRequest"))
 				.andExpect(status().isUnauthorized());
-		mvc.perform(put("/api/admin/catalogues/order").header("X-Requested-With", "XMLHttpRequest")
-				.contentType(MediaType.APPLICATION_JSON).content("{\"ids\": [1]}")).andExpect(status().isUnauthorized());
 		mvc.perform(get("/api/admin/catalogues").with(httpBasic("admin", "wrong"))).andExpect(status().isUnauthorized());
 		verifyNoInteractions(service);
 	}
@@ -148,26 +143,5 @@ class AdminCatalogueControllerTest {
 		mvc.perform(admin(delete("/api/admin/catalogues/3"))).andExpect(status().isNoContent());
 		mvc.perform(admin(delete("/api/admin/catalogues/99"))).andExpect(status().isNotFound());
 		mvc.perform(admin(get("/api/admin/catalogues/99"))).andExpect(status().isNotFound());
-	}
-
-	@Test
-	void reorder() throws Exception {
-		given(service.reorder(List.of(2L, 1L))).willReturn(List.of(saved(2), saved(1)));
-
-		mvc.perform(json(put("/api/admin/catalogues/order"), "{\"ids\": [2, 1]}"))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[0].id").value(2));
-		verify(service).reorder(List.of(2L, 1L));
-
-		mvc.perform(json(put("/api/admin/catalogues/order"), "{}")).andExpect(status().isBadRequest());
-	}
-
-	@Test
-	void reorderOfAStaleListIs409() throws Exception {
-		given(service.reorder(any())).willThrow(new ResponseStatusException(HttpStatus.CONFLICT, "The catalogue list has changed"));
-
-		mvc.perform(json(put("/api/admin/catalogues/order"), "{\"ids\": [1]}"))
-				.andExpect(status().isConflict())
-				.andExpect(jsonPath("$.detail").value("The catalogue list has changed"));
 	}
 }

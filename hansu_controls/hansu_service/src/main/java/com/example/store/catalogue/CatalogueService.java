@@ -7,22 +7,15 @@ import com.example.store.config.InvalidFieldException;
 import com.example.store.files.FileKind;
 import com.example.store.files.FileService;
 import com.example.store.files.FileService.Download;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -97,25 +90,6 @@ public class CatalogueService {
 		catalogues.flush();
 		deleteFileAfterCommitIfUnused(found.get().getFileUrl());
 		return true;
-	}
-
-	/**
-	 * Puts the catalogues in the given order. ids must list every catalogue exactly once; if the list changed
-	 * since the admin loaded it (someone added or deleted one), nothing is changed and the answer is 409.
-	 */
-	public List<AdminCatalogue> reorder(List<Long> ids) {
-		List<Catalogue> all = catalogues.findAllByOrderBySortOrderAscIdAsc();
-		Map<Long, Catalogue> byId = all.stream().collect(Collectors.toMap(Catalogue::getId, Function.identity()));
-		Set<Long> given = new HashSet<>(ids);
-		if (given.size() != ids.size() || !given.equals(byId.keySet())) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT,
-					"The catalogue list has changed since this page was loaded. Reload the page and try again.");
-		}
-		for (int i = 0; i < ids.size(); i++) {
-			byId.get(ids.get(i)).setSortOrder(i + 1);
-		}
-		catalogues.flush();
-		return ids.stream().map(byId::get).map(AdminCatalogue::from).toList();
 	}
 
 	private long sizeOf(String fileUrl) {

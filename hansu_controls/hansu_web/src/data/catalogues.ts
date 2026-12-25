@@ -1,5 +1,5 @@
 // Catalogue PDFs listed on the public Catalogues page, from the backend (CatalogueController).
-// The client's team adds, edits, reorders and deletes them in the admin panel (#/admin).
+// The client's team adds, edits and deletes them in the admin panel (/admin).
 
 export interface Catalogue {
   id: number

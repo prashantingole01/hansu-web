@@ -52,7 +52,6 @@ class ProductPhotoServiceTest {
 		service = new ProductPhotoService(groups, photos, files);
 		given(groups.findById(1L)).willReturn(Optional.of(flameproof));
 		given(groups.findById(3L)).willReturn(Optional.of(frp));
-		given(groups.existsById(1L)).willReturn(true);
 		TransactionSynchronizationManager.initSynchronization();
 	}
 
@@ -156,20 +155,6 @@ class ProductPhotoServiceTest {
 		assertThat(service.deleteGroup(99)).isFalse();
 	}
 
-	@Test
-	void reorderTabs() {
-		given(groups.findAllByOrderBySortOrderAscIdAsc()).willReturn(List.of(flameproof, frp));
-
-		service.reorderGroups(List.of(3L, 1L));
-
-		assertThat(frp.getSortOrder()).isEqualTo(1);
-		assertThat(flameproof.getSortOrder()).isEqualTo(2);
-		assertThatThrownBy(() -> service.reorderGroups(List.of(3L)))
-				.isInstanceOfSatisfying(ResponseStatusException.class, e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
-		assertThatThrownBy(() -> service.reorderGroups(List.of(3L, 3L)))
-				.isInstanceOf(ResponseStatusException.class);
-	}
-
 	// ---------- Photos ----------
 
 	@Test
@@ -263,21 +248,5 @@ class ProductPhotoServiceTest {
 		assertThat(exists(url)).isFalse();
 
 		assertThat(service.deletePhoto(99)).isFalse();
-	}
-
-	@Test
-	void reorderPhotosWithinATab() {
-		ProductPhoto a = photo(10, flameproof, "/products/a.webp", 1);
-		ProductPhoto b = photo(11, flameproof, "/products/b.webp", 2);
-		given(photos.findByGroup_IdOrderBySortOrderAscIdAsc(1L)).willReturn(List.of(a, b));
-
-		List<AdminPhoto> result = service.reorderPhotos(1, List.of(11L, 10L)).orElseThrow();
-
-		assertThat(result).extracting(AdminPhoto::id).containsExactly(11L, 10L);
-		assertThat(b.getSortOrder()).isEqualTo(1);
-		assertThat(a.getSortOrder()).isEqualTo(2);
-		assertThatThrownBy(() -> service.reorderPhotos(1, List.of(10L, 12L)))
-				.isInstanceOfSatisfying(ResponseStatusException.class, e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
-		assertThat(service.reorderPhotos(99, List.of())).isEmpty();
 	}
 }

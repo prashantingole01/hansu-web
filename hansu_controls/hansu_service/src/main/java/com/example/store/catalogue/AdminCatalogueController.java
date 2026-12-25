@@ -2,7 +2,6 @@ package com.example.store.catalogue;
 
 import com.example.store.catalogue.CatalogueDtos.AdminCatalogue;
 import com.example.store.catalogue.CatalogueDtos.CatalogueRequest;
-import com.example.store.catalogue.CatalogueDtos.OrderRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -59,12 +58,6 @@ public class AdminCatalogueController {
 			throw notFound(id);
 		}
 		return ResponseEntity.noContent().build();
-	}
-
-	/** Sets the page order: body {"ids": [...]} lists every catalogue id once. Returns the reordered list. */
-	@PutMapping(path = "/order", consumes = MediaType.APPLICATION_JSON_VALUE)
-	public List<AdminCatalogue> reorder(@Valid @RequestBody OrderRequest req) {
-		return service.reorder(req.ids());
 	}
 
 	private static ResponseStatusException notFound(long id) {
