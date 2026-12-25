@@ -139,7 +139,7 @@ public class ProductPhotoService {
 		return AdminPhoto.from(p);
 	}
 
-	/** Changes the name, photo and/or tab. Empty when there is no such product. */
+	/** Changes the name, photo and/or tab; a move into a full tab is refused. Empty when there is no such product. */
 	public Optional<AdminPhoto> updatePhoto(long id, PhotoRequest req) {
 		Optional<ProductPhoto> found = photos.findById(id);
 		if (found.isEmpty()) {
@@ -153,6 +153,7 @@ public class ProductPhotoService {
 		}
 		if (!p.getGroup().getId().equals(req.groupId())) {
 			ProductGroup group = requireGroup(req.groupId());
+			requireRoomIn(group);
 			p.setSortOrder(photos.findMaxSortOrder(group.getId()) + 1);
 			p.setGroup(group);
 		}
