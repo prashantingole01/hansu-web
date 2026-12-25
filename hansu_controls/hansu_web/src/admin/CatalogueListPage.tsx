@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { paths } from '../router'
 import { useApi } from '../useApi'
-import { ApiError } from '../data/products'
+import { ApiError } from '../data/http'
 import { formatSize } from '../data/catalogues'
 import { LoadError, Loading } from '../components/Status'
 import { deleteCatalogue, listCatalogues, reorderCatalogues, type AdminCatalogue } from './api'

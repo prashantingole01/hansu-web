@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { isPdf } from '../data/products'
+import { isPdf } from '../data/http'
 import { FieldErrors, isUploadedUrl, UPLOAD_LIMITS, uploadFile, type FileKind } from './api'
 
 const IMAGES = { mime: ['image/png', 'image/jpeg', 'image/webp'], label: 'PNG, JPEG or WebP' }

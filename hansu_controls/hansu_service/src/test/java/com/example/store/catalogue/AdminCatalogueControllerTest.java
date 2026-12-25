@@ -103,7 +103,7 @@ class AdminCatalogueControllerTest {
 	@Test
 	void invalidBodyListsFieldErrors() throws Exception {
 		String[] badFiles = {
-				"/api/files/datasheets/0a1b2c3d-0000-4000-8000-00000000abcd.pdf", // another kind's folder
+				"/api/files/logos/0a1b2c3d-0000-4000-8000-00000000abcd.pdf", // another kind's folder
 				"/api/files/catalogues/0a1b2c3d-0000-4000-8000-00000000abcd.png",
 				"https://example.com/catalogue.pdf",
 				"javascript:alert(1)",

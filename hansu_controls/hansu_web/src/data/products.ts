@@ -1,5 +1,5 @@
 // Types and client for the backend products API (backend: ProductController / ProductDtos).
-// In dev, Vite proxies /api to the Spring Boot app on :8080 (see vite.config.ts).
+import { ApiError, getJson } from './http'
 
 /** One row of the catalogue list. */
 export interface ProductSummary {
@@ -14,22 +14,6 @@ export interface Product extends ProductSummary {
   datasheetUrl: string | null
   /** Uploaded drawing (PDF or image), or null when none has been uploaded. */
   drawingUrl: string | null
-}
-
-export class ApiError extends Error {
-  readonly status: number
-
-  constructor(status: number, message: string) {
-    super(message)
-    this.name = 'ApiError'
-    this.status = status
-  }
-}
-
-async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(path, { signal, headers: { Accept: 'application/json' } })
-  if (!res.ok) throw new ApiError(res.status, `Request failed (${res.status})`)
-  return res.json() as Promise<T>
 }
 
 /** Catalogue rows. Both filters are exact matches; empty means "any". */
@@ -60,6 +44,3 @@ export async function fetchProduct(code: string, signal?: AbortSignal): Promise<
     throw e
   }
 }
-
-/** True when a file URL points at a PDF (uploaded files keep their real extension). */
-export const isPdf = (url: string) => /\.pdf($|[?#])/i.test(url)

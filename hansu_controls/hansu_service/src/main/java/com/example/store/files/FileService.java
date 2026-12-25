@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
 @Service
 public class FileService {
 
-	/** Public URL prefix of stored files; the frontend and the DB store URLs like /api/files/datasheets/x.pdf. */
+	/** Public URL prefix of stored files; the frontend and the DB store URLs like /api/files/catalogues/x.pdf. */
 	public static final String URL_PREFIX = "/api/files/";
 
 	private static final Pattern NAME = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.([a-z]+)");

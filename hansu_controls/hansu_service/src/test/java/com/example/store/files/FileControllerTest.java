@@ -50,9 +50,9 @@ class FileControllerTest {
 
 	@Test
 	void uploadsPdfAndServesItBack() throws Exception {
-		String body = mvc.perform(upload("datasheet", "spec.pdf", PDF))
+		String body = mvc.perform(upload("catalogue", "spec.pdf", PDF))
 				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.matchesPattern("/api/files/datasheets/[0-9a-f-]{36}\\.pdf")))
+				.andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.matchesPattern("/api/files/catalogues/[0-9a-f-]{36}\\.pdf")))
 				.andExpect(jsonPath("$.originalName").value("spec.pdf"))
 				.andExpect(jsonPath("$.contentType").value("application/pdf"))
 				.andReturn().getResponse().getContentAsString();
@@ -80,21 +80,21 @@ class FileControllerTest {
 
 	@Test
 	void typeComesFromContentNotName() throws Exception {
-		// A PNG renamed to .pdf is still a PNG: allowed as a drawing, stored as .png
-		mvc.perform(upload("drawing", "fake.pdf", PNG))
+		// A PNG renamed to .pdf is still a PNG: allowed as a product photo, stored as .png
+		mvc.perform(upload("product_photo", "fake.pdf", PNG))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.endsWith(".png")));
-		// ...but not as a datasheet
-		mvc.perform(upload("datasheet", "fake.pdf", PNG))
+		// ...but not as a catalogue
+		mvc.perform(upload("catalogue", "fake.pdf", PNG))
 				.andExpect(status().isUnsupportedMediaType())
-				.andExpect(jsonPath("$.errors.file").value("A datasheet must be PDF"));
+				.andExpect(jsonPath("$.errors.file").value("A catalogue must be PDF"));
 	}
 
 	@Test
 	void rejectsUnknownTypesAndKinds() throws Exception {
 		byte[] svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>".getBytes(StandardCharsets.UTF_8);
-		mvc.perform(upload("drawing", "x.svg", svg)).andExpect(status().isUnsupportedMediaType());
-		mvc.perform(upload("drawing", "empty.pdf", new byte[0])).andExpect(status().isUnsupportedMediaType());
+		mvc.perform(upload("product_photo", "x.svg", svg)).andExpect(status().isUnsupportedMediaType());
+		mvc.perform(upload("catalogue", "empty.pdf", new byte[0])).andExpect(status().isUnsupportedMediaType());
 		mvc.perform(upload("photo", "x.pdf", PDF)).andExpect(status().isBadRequest());
 	}
 
@@ -121,26 +121,26 @@ class FileControllerTest {
 	@Test
 	void uploadRequiresAdminAndScriptHeader() throws Exception {
 		var file = new MockMultipartFile("file", "x.pdf", "application/pdf", PDF);
-		mvc.perform(multipart("/api/admin/files").file(file).param("kind", "datasheet").header("X-Requested-With", "XMLHttpRequest"))
+		mvc.perform(multipart("/api/admin/files").file(file).param("kind", "catalogue").header("X-Requested-With", "XMLHttpRequest"))
 				.andExpect(status().isUnauthorized());
 		// A cross-site form can send multipart, but not the header
-		mvc.perform(multipart("/api/admin/files").file(file).param("kind", "datasheet").with(httpBasic("admin", "test-pass")))
+		mvc.perform(multipart("/api/admin/files").file(file).param("kind", "catalogue").with(httpBasic("admin", "test-pass")))
 				.andExpect(status().isForbidden());
 	}
 
 	@Test
 	void downloadRejectsBadPaths() throws Exception {
-		mvc.perform(get("/api/files/datasheets/not-a-uuid.pdf")).andExpect(status().isNotFound());
+		mvc.perform(get("/api/files/catalogues/not-a-uuid.pdf")).andExpect(status().isNotFound());
 		mvc.perform(get("/api/files/secrets/00000000-0000-0000-0000-000000000000.pdf")).andExpect(status().isNotFound());
-		mvc.perform(get("/api/files/datasheets/00000000-0000-0000-0000-000000000000.pdf")).andExpect(status().isNotFound());
-		mvc.perform(get("/api/files/datasheets/..%2F..%2Fetc%2Fpasswd")).andExpect(status().is4xxClientError());
+		mvc.perform(get("/api/files/catalogues/00000000-0000-0000-0000-000000000000.pdf")).andExpect(status().isNotFound());
+		mvc.perform(get("/api/files/catalogues/..%2F..%2Fetc%2Fpasswd")).andExpect(status().is4xxClientError());
 	}
 
 	@Test
 	void failedTypeCheckLeavesNothingBehind() throws Exception {
 		long before;
 		try (var s = Files.walk(uploads)) { before = s.filter(Files::isRegularFile).count(); }
-		mvc.perform(upload("datasheet", "x.txt", "hello".getBytes(StandardCharsets.UTF_8)))
+		mvc.perform(upload("catalogue", "x.txt", "hello".getBytes(StandardCharsets.UTF_8)))
 				.andExpect(status().isUnsupportedMediaType());
 		try (var s = Files.walk(uploads)) { assertThat(s.filter(Files::isRegularFile).count()).isEqualTo(before); }
 	}

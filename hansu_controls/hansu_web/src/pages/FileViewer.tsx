@@ -1,4 +1,4 @@
-import { isPdf } from '../data/products'
+import { isPdf } from '../data/http'
 
 /** Shows an uploaded file in the page: PDFs in the browser's PDF viewer, images as images. */
 export default function FileViewer({ url, title }: { url: string; title: string }) {

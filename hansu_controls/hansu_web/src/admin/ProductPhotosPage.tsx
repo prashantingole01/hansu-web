@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { paths } from '../router'
 import { useApi } from '../useApi'
-import { ApiError } from '../data/products'
+import { ApiError } from '../data/http'
 import { LoadError, Loading } from '../components/Status'
 import { deleteGroup, deletePhoto, listGroups, reorderGroups, reorderPhotos, type AdminGroup, type AdminPhoto } from './api'
 import { clearFlash, peekFlash } from './flash'

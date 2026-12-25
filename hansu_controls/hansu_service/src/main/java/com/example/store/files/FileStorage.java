@@ -7,7 +7,7 @@ import java.io.InputStream;
 import java.util.Optional;
 
 /**
- * Where uploaded files live. Keys look like "datasheets/3f2c…e1.pdf".
+ * Where uploaded files live. Keys look like "catalogues/3f2c…e1.pdf".
  * The local-folder implementation is used in dev; an S3/R2 one can replace it in production.
  */
 public interface FileStorage {

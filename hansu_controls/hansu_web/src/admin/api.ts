@@ -1,7 +1,7 @@
 // Client for the admin APIs (backend: AdminCatalogueController, AdminCompanyController, AdminProductPhotoController,
 // and the parked AdminProductController), plus the admin sign-in state.
 import { useSyncExternalStore } from 'react'
-import { ApiError } from '../data/products'
+import { ApiError } from '../data/http'
 
 // ---------- Sign-in state ----------
 
