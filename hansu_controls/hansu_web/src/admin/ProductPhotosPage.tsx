@@ -3,7 +3,7 @@ import { paths } from '../router'
 import { useApi } from '../useApi'
 import { ApiError } from '../data/http'
 import { LoadError, Loading } from '../components/Status'
-import { deleteGroup, deletePhoto, listGroups, reorderGroups, reorderPhotos, type AdminGroup, type AdminPhoto } from './api'
+import { deleteGroup, deletePhoto, isFull, listGroups, reorderGroups, reorderPhotos, type AdminGroup, type AdminPhoto } from './api'
 import { clearFlash, peekFlash } from './flash'
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -232,9 +232,17 @@ export default function ProductPhotosPage() {
                 <button type="button" className="btn-ghost btn-sm btn-danger" onClick={() => removeGroup(group)} aria-label={`Delete the ${group.name} tab`}>
                   Delete tab
                 </button>
-                <a className="btn btn-sm" href={paths.adminPhotoNew(group.id)} aria-label={`Add a product to ${group.name}`}>+ Add product</a>
+                {isFull(group) ? (
+                  <button type="button" className="btn btn-sm" disabled aria-label={`Add a product to ${group.name}`} aria-describedby={`tab-full-${group.id}`}>
+                    + Add product
+                  </button>
+                ) : (
+                  <a className="btn btn-sm" href={paths.adminPhotoNew(group.id)} aria-label={`Add a product to ${group.name}`}>+ Add product</a>
+                )}
               </div>
             </div>
+
+            {isFull(group) && <p id={`tab-full-${group.id}`} className="form-note tab-notice">This tab is full.</p>}
 
             {notice?.groupId === group.id && (
               <p

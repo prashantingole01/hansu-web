@@ -132,18 +132,19 @@ class AdminSiteControllersTest {
 
 	@Test
 	void listTabs() throws Exception {
-		given(photoService.list()).willReturn(List.of(new AdminGroup(1, "Flameproof", List.of(photo(10))), new AdminGroup(2, "New", List.of())));
+		given(photoService.list()).willReturn(List.of(new AdminGroup(1, "Flameproof", List.of(photo(10)), 30), new AdminGroup(2, "New", List.of(), 30)));
 
 		mvc.perform(admin(get("/api/admin/product-groups")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].name").value("Flameproof"))
 				.andExpect(jsonPath("$[0].photos[0].id").value(10))
+				.andExpect(jsonPath("$[0].maxPhotos").value(30))
 				.andExpect(jsonPath("$[1].photos").isEmpty());
 	}
 
 	@Test
 	void createTabAndPhotoReturn201() throws Exception {
-		given(photoService.createGroup(any())).willReturn(new AdminGroup(4, "Explosion Proof", List.of()));
+		given(photoService.createGroup(any())).willReturn(new AdminGroup(4, "Explosion Proof", List.of(), 30));
 		given(photoService.createPhoto(any())).willReturn(photo(40));
 
 		mvc.perform(json(post("/api/admin/product-groups"), "{\"name\": \"Explosion Proof\"}"))

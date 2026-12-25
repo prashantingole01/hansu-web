@@ -4,10 +4,10 @@ import { useApi } from '../useApi'
 import { LoadError, Loading } from '../components/Status'
 import Field from './Field'
 import FileUpload from './FileUpload'
-import { createPhoto, FieldErrors, getPhoto, listGroups, updatePhoto, type AdminGroup, type AdminPhoto } from './api'
+import { createPhoto, FieldErrors, getPhoto, isFull, listGroups, updatePhoto, type AdminGroup, type AdminPhoto } from './api'
 import { flashOnNextPage } from './flash'
 
-/** Add a product to a tab (id null, groupId the tab) or edit one (id set): its tab, name and photo. */
+/** Add a product to a tab (id null, groupId the tab) or edit one (id set): its tab, name and photo. A full tab takes no new products, and none moved in. */
 export default function ProductPhotoFormPage({ id, groupId }: { id: number | null; groupId: number | null }) {
   const { data, error, loading, retry } = useApi(`admin-product-photo:${id ?? 'new'}`, async (signal) => {
     const [groups, photo] = await Promise.all([listGroups(signal), id === null ? Promise.resolve(null) : getPhoto(id, signal)])
@@ -35,18 +35,30 @@ export default function ProductPhotoFormPage({ id, groupId }: { id: number | nul
       </main>
     )
   }
+  if (id === null && data.groups.every(isFull)) {
+    return (
+      <main className="page">
+        <a className="back" href={paths.adminPhotos()}>← All products</a>
+        <h1>Every tab is full</h1>
+        <p className="muted">A tab can hold {data.groups[0].maxPhotos} products. Delete a product to make room, or add a new tab.</p>
+        <a className="btn" href={paths.adminTabNew()}>+ Add tab</a>
+      </main>
+    )
+  }
   return <PhotoForm groups={data.groups} initial={data.photo} groupId={groupId} />
 }
 
 function PhotoForm({ groups, initial, groupId }: { groups: AdminGroup[]; initial: AdminPhoto | null; groupId: number | null }) {
   const isNew = initial === null
-  const startGroup = initial?.groupId ?? (groups.some((g) => g.id === groupId) ? groupId! : groups[0].id)
+  // A new product starts in the tab it was added from, or else the first tab with room.
+  const asked = isNew ? groups.find((g) => g.id === groupId) : undefined
+  const startGroup = initial?.groupId ?? (asked && !isFull(asked) ? asked.id : groups.find((g) => !isFull(g))!.id)
   const [group, setGroup] = useState(startGroup)
   const [name, setName] = useState(initial?.name ?? '')
   const [imageUrl, setImageUrl] = useState(initial?.imageUrl ?? '')
   const [pendingUpload, setPendingUpload] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [alert, setAlert] = useState<string | null>(null)
+  const [alert, setAlert] = useState<string | null>(asked && isFull(asked) ? `The ${asked.name} tab is full, so another tab is chosen below.` : null)
   const [busy, setBusy] = useState(false)
   const topRef = useRef<HTMLDivElement>(null)
 
@@ -121,7 +133,7 @@ function PhotoForm({ groups, initial, groupId }: { groups: AdminGroup[]; initial
             <Field label="Tab" error={errors.groupId} hint={movesTab ? `It will go at the end of ${groupName}.` : 'The home page tab it is shown under.'} required>
               <select className="input" value={group} onChange={(e) => setGroup(Number(e.target.value))} aria-invalid={errors.groupId ? true : undefined}>
                 {groups.map((g) => (
-                  <option key={g.id} value={g.id}>{g.name}</option>
+                  <option key={g.id} value={g.id} disabled={isFull(g) && g.id !== initial?.groupId}>{isFull(g) && g.id !== initial?.groupId ? `${g.name} (full)` : g.name}</option>
                 ))}
               </select>
             </Field>

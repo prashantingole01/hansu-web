@@ -208,6 +208,30 @@ class ProductPhotoServiceTest {
 	}
 
 	@Test
+	void aFullTabTakesNoNewProductsButItsProductsCanStillBeEdited() throws Exception {
+		String url = upload();
+		given(photos.saveAndFlush(any())).willAnswer(inv -> {
+			ProductPhoto p = inv.getArgument(0);
+			ReflectionTestUtils.setField(p, "id", 40L);
+			return p;
+		});
+		given(photos.countByGroup_Id(3L)).willReturn(29L);
+		service.createPhoto(new PhotoRequest(3L, "The 30th", url));
+
+		given(photos.countByGroup_Id(3L)).willReturn(30L);
+		assertThatThrownBy(() -> service.createPhoto(new PhotoRequest(3L, "The 31st", url)))
+				.isInstanceOfSatisfying(InvalidFieldException.class, e -> {
+					assertThat(e.getField()).isEqualTo("groupId");
+					assertThat(e).hasMessage("The tab \"FRP\" already has 30 products, the most a tab can hold. "
+							+ "Delete one of them first, or add a new tab.");
+				});
+		verify(photos, times(1)).saveAndFlush(any());
+
+		given(photos.findById(10L)).willReturn(Optional.of(photo(10, frp, url, 4)));
+		assertThat(service.updatePhoto(10, new PhotoRequest(3L, "Renamed", url))).hasValueSatisfying(p -> assertThat(p.name()).isEqualTo("Renamed"));
+	}
+
+	@Test
 	void keepingASeededPhotoWhileRenamingIsAllowed() {
 		ProductPhoto p = photo(10, flameproof, "/products/flp-break-glass.webp", 4);
 		given(photos.findById(10L)).willReturn(Optional.of(p));

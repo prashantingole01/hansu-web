@@ -78,8 +78,8 @@ public final class SiteDtos {
 
 	// ---------- Admin: /api/admin/product-groups and /api/admin/product-photos ----------
 
-	/** A tab with all its products, including tabs with none. */
-	public record AdminGroup(long id, String name, List<AdminPhoto> photos) {
+	/** A tab with all its products, including tabs with none. maxPhotos: the most products it can hold. */
+	public record AdminGroup(long id, String name, List<AdminPhoto> photos, int maxPhotos) {
 	}
 
 	public record AdminPhoto(long id, long groupId, String name, String imageUrl) {
