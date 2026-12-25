@@ -10,17 +10,12 @@
   --accent: #d71920;
   --accent-h: #b3141b;
   --accent-bg: #fdeeee;
-  --tag-bg: #f1f5f9;
-  --tag-text: #334155;
-  --note-bg: #fffbeb;
-  --note-border: #fcd34d;
   --sheet: #fff;
   --ink: #0f172a;
   --grid: #eef2f7;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.06);
 
   --sans: 'Inter Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
 
   font: 15px/1.5 var(--sans);
   color-scheme: light; /* the site is always light: the logo is made for a white background */

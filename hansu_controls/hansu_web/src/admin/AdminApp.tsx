@@ -9,8 +9,6 @@ import ProductPhotosPage from './ProductPhotosPage'
 import ProductPhotoFormPage from './ProductPhotoFormPage'
 import ProductGroupFormPage from './ProductGroupFormPage'
 import ChangePasswordPage from './ChangePasswordPage'
-import ProductListPage from './ProductListPage'
-import ProductFormPage from './ProductFormPage'
 
 export default function AdminApp({ route }: { route: AdminRoute }) {
   usePageTitle('Admin | Hansu Controls')
@@ -29,10 +27,6 @@ export default function AdminApp({ route }: { route: AdminRoute }) {
       {route.page === 'admin-tab-new' && <ProductGroupFormPage key="new" id={null} />}
       {route.page === 'admin-tab-edit' && <ProductGroupFormPage key={route.id} id={route.id} />}
       {route.page === 'admin-password' && <ChangePasswordPage username={session.username} />}
-      {/* Parked product admin (see CLAUDE.md): reachable by URL only. */}
-      {route.page === 'admin-products' && <ProductListPage />}
-      {route.page === 'admin-new' && <ProductFormPage key="new" code={null} />}
-      {route.page === 'admin-edit' && <ProductFormPage key={route.code} code={route.code} />}
     </AdminShell>
   )
 }

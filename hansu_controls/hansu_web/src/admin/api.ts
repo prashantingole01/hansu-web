@@ -1,5 +1,5 @@
 // Client for the admin APIs (backend: AdminCatalogueController, AdminCompanyController, AdminProductPhotoController,
-// and the parked AdminProductController), plus the admin sign-in state.
+// AdminAccountController), plus the admin sign-in state.
 import { useSyncExternalStore } from 'react'
 import { ApiError } from '../data/http'
 
@@ -286,40 +286,9 @@ export function reorderCatalogues(ids: number[]) {
   })
 }
 
-// ---------- Products (parked) ----------
-
-export interface AdminProductSummary {
-  code: string
-  name: string
-  material: string
-  active: boolean
-}
-
-export interface AdminProduct {
-  code: string
-  name: string
-  material: string
-  description: string | null
-  datasheetUrl: string | null
-  drawingUrl: string | null
-  price: number | null
-  active: boolean
-  createdAt: string | null
-}
-
-export interface ProductRequest {
-  code: string
-  name: string
-  material: string
-  description: string | null
-  datasheetUrl: string | null
-  drawingUrl: string | null
-  active: boolean
-}
-
 // ---------- Uploads ----------
 
-export type FileKind = 'catalogue' | 'logo' | 'product_photo' | 'datasheet' | 'drawing'
+export type FileKind = 'catalogue' | 'logo' | 'product_photo'
 
 export interface UploadedFile {
   url: string
@@ -335,8 +304,6 @@ export const UPLOAD_LIMITS: Record<FileKind, number> = {
   catalogue: 20 * MB,
   logo: 2 * MB,
   product_photo: 5 * MB,
-  datasheet: 20 * MB,
-  drawing: 20 * MB,
 }
 
 /** Uploaded files are served from here; anything else in a file field is an external link. */
@@ -379,37 +346,5 @@ export function uploadFile(kind: FileKind, file: File, onProgress: (fraction: nu
     form.append('kind', kind)
     form.append('file', file)
     xhr.send(form)
-  })
-}
-
-// ---------- Endpoints ----------
-
-export function listProducts(signal?: AbortSignal) {
-  return request<AdminProductSummary[]>('/api/admin/products', { signal })
-}
-
-/** Resolves to null when no product has this code. */
-export async function getProduct(code: string, signal?: AbortSignal): Promise<AdminProduct | null> {
-  try {
-    return await request<AdminProduct>(`/api/admin/products/${encodeURIComponent(code)}`, { signal })
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return null
-    throw e
-  }
-}
-
-export function createProduct(body: ProductRequest) {
-  return request<AdminProduct>('/api/admin/products', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-}
-
-export function updateProduct(code: string, body: ProductRequest) {
-  return request<AdminProduct>(`/api/admin/products/${encodeURIComponent(code)}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
   })
 }

@@ -5,9 +5,6 @@ import { useMemo, useSyncExternalStore } from 'react'
 export type Route =
   | { page: 'home' }
   | { page: 'catalogues' }
-  | { page: 'catalog' }
-  | { page: 'datasheet'; code: string }
-  | { page: 'drawing'; code: string }
   | { page: 'not-found' }
   | { page: 'admin' }
   | { page: 'admin-catalogue-new' }
@@ -19,9 +16,6 @@ export type Route =
   | { page: 'admin-tab-new' }
   | { page: 'admin-tab-edit'; id: number }
   | { page: 'admin-password' }
-  | { page: 'admin-products' }
-  | { page: 'admin-new' }
-  | { page: 'admin-edit'; code: string }
 
 export type AdminRoute = Extract<Route, { page: `admin${string}` }>
 
@@ -30,10 +24,6 @@ export const isAdminRoute = (route: Route): route is AdminRoute => route.page.st
 export const paths = {
   home: () => '/',
   catalogues: () => '/catalogues',
-  // Parked product catalogue (see CLAUDE.md): reachable by URL, not linked from the Phase 1 site.
-  catalog: () => '/products',
-  datasheet: (code: string) => `/products/${encodeURIComponent(code)}/datasheet`,
-  drawing: (code: string) => `/products/${encodeURIComponent(code)}/drawing`,
   // Admin home: the catalogue list.
   admin: () => '/admin',
   adminCatalogueNew: () => '/admin/catalogues/new',
@@ -46,10 +36,6 @@ export const paths = {
   adminTabNew: () => '/admin/photos/tabs/new',
   adminTabEdit: (id: number) => `/admin/photos/tabs/${id}`,
   adminPassword: () => '/admin/password',
-  // Parked product admin: reachable by URL, not linked from the Phase 1 admin.
-  adminProducts: () => '/admin/products',
-  adminNew: () => '/admin/new',
-  adminEdit: (code: string) => `/admin/products/${encodeURIComponent(code)}`,
 }
 
 /** The page for an address. A trailing slash is ignored; an address that matches nothing is "not found". */
@@ -58,21 +44,16 @@ export function parse(pathname: string): Route {
   const exact: Record<string, Route> = {
     '/': { page: 'home' },
     '/catalogues': { page: 'catalogues' },
-    '/products': { page: 'catalog' },
     '/admin': { page: 'admin' },
     '/admin/catalogues/new': { page: 'admin-catalogue-new' },
     '/admin/company': { page: 'admin-company' },
     '/admin/photos': { page: 'admin-photos' },
     '/admin/photos/tabs/new': { page: 'admin-tab-new' },
     '/admin/password': { page: 'admin-password' },
-    '/admin/products': { page: 'admin-products' },
-    '/admin/new': { page: 'admin-new' },
   }
   if (exact[path]) return exact[path]
 
-  let m = path.match(/^\/products\/([^/]+)\/(datasheet|drawing)$/)
-  if (m) return { page: m[2] as 'datasheet' | 'drawing', code: decodeURIComponent(m[1]) }
-  m = path.match(/^\/admin\/catalogues\/(\d+)$/)
+  let m = path.match(/^\/admin\/catalogues\/(\d+)$/)
   if (m) return { page: 'admin-catalogue-edit', id: Number(m[1]) }
   m = path.match(/^\/admin\/photos\/tabs\/(\d+)$/)
   if (m) return { page: 'admin-tab-edit', id: Number(m[1]) }
@@ -80,8 +61,6 @@ export function parse(pathname: string): Route {
   if (m) return { page: 'admin-photo-new', groupId: Number(m[1]) }
   m = path.match(/^\/admin\/photos\/(\d+)$/)
   if (m) return { page: 'admin-photo-edit', id: Number(m[1]) }
-  m = path.match(/^\/admin\/products\/([^/]+)$/)
-  if (m) return { page: 'admin-edit', code: decodeURIComponent(m[1]) }
   return { page: 'not-found' }
 }
 

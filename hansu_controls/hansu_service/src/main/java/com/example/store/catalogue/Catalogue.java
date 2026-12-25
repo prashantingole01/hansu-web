@@ -5,7 +5,7 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 
-/** One catalogue PDF on the public Catalogues page (Phase 1). Not related to the parked Product. */
+/** One catalogue PDF on the public Catalogues page (Phase 1). */
 @Entity
 @Table(name = "catalogues")
 public class Catalogue {
