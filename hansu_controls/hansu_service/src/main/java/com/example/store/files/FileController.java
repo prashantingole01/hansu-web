@@ -29,8 +29,9 @@ public class FileController {
 	}
 
 	/**
-	 * Admin upload. Form fields: file (the file), kind ("catalogue", "logo" or "product_photo"). Returns the URL
-	 * to put in a catalogue's fileUrl, the company's logoUrl or a product photo's imageUrl.
+	 * Admin upload. Form fields: file (the file), kind ("catalogue", "logo", "product_photo", or the parked
+	 * "datasheet" and "drawing"). Returns the URL to put in a catalogue's fileUrl, the company's logoUrl or a
+	 * product photo's imageUrl (or a parked product's datasheetUrl / drawingUrl).
 	 */
 	@PostMapping(path = "/api/admin/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<StoredFile> upload(@RequestParam MultipartFile file, @RequestParam String kind) throws IOException {

@@ -9,6 +9,8 @@ import java.util.Set;
 public enum FileKind {
 
 	CATALOGUE("catalogues", 20, Set.of(FileType.PDF)),
+	DATASHEET("datasheets", 20, Set.of(FileType.PDF)),
+	DRAWING("drawings", 20, Set.of(FileType.PDF, FileType.PNG, FileType.JPEG, FileType.WEBP)),
 	/** The company logo in the site header and footer: on every page, so kept small. */
 	LOGO("logos", 2, Set.of(FileType.PNG, FileType.JPEG, FileType.WEBP)),
 	/** A product photo on the home page. */

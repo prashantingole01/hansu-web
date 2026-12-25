@@ -16,7 +16,7 @@ public class SecurityConfig {
 
 	/**
 	 * Public: the website itself (pages and their files, see WebsiteConfig), reading the site content (company
-	 * details, home page photos), the catalogue list and its PDFs.
+	 * details, home page photos), the catalogue list and its PDFs (plus the parked product catalogue).
 	 * Admin: everything under /api/admin (HTTP Basic, checked against the admin_users table by
 	 * account.AdminUserDetailsService).
 	 * <p>
@@ -30,6 +30,7 @@ public class SecurityConfig {
 		return http
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(HttpMethod.GET, "/api/site", "/api/catalogues", "/api/catalogues/**", "/api/files/**").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**").permitAll()
 						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 						.requestMatchers("/actuator/health", "/error").permitAll()
 						.requestMatchers("/api/**", "/actuator/**").hasRole("ADMIN")
@@ -38,7 +39,7 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.HEAD, "/**").permitAll()
 						.anyRequest().denyAll())
 				.httpBasic(Customizer.withDefaults())
-				// Pages may be framed only by this site (no clickjacking from other sites).
+				// The drawing page shows uploaded PDFs in an iframe on the same site.
 				.headers(h -> h.frameOptions(f -> f.sameOrigin()))
 				.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.csrf(csrf -> csrf.ignoringRequestMatchers(SecurityConfig::isApiCallFromScript))

@@ -8,6 +8,8 @@ const ACCEPT: Record<FileKind, { mime: string[]; label: string }> = {
   catalogue: { mime: ['application/pdf'], label: 'PDF' },
   logo: IMAGES,
   product_photo: IMAGES,
+  datasheet: { mime: ['application/pdf'], label: 'PDF' },
+  drawing: { mime: ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'], label: 'PDF, PNG, JPEG or WebP' },
 }
 
 interface Props {
@@ -17,7 +19,7 @@ interface Props {
   onChange: (url: string) => void
   /** Told whether a file is chosen but not uploaded yet, so the form can stop a save that would lose it. */
   onPendingChange: (pending: boolean) => void
-  /** Accessible name for the Browse button, e.g. "Catalogue PDF". */
+  /** Accessible name for the Browse button, e.g. "Datasheet PDF". */
   label: string
   /** Extra advice after the accepted types and size limit, e.g. what shape of photo works best. */
   hint?: string

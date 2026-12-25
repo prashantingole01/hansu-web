@@ -2,6 +2,7 @@ package com.example.store.config;
 
 import com.example.store.files.FileTooLargeException;
 import com.example.store.files.InvalidFileException;
+import com.example.store.product.DuplicateProductException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.util.unit.DataSize;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -23,7 +24,7 @@ import java.util.Map;
 
 /**
  * Errors as RFC 9457 problem details. Validation failures list each bad field under "errors",
- * e.g. {"errors": {"name": "must not be blank", "address": "enter at least one line"}}.
+ * e.g. {"errors": {"name": "must not be blank", "drawing.length": "must be greater than 0"}}.
  */
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -44,6 +45,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Some fields are invalid");
 		body.setProperty("errors", errors);
 		return ResponseEntity.badRequest().body(body);
+	}
+
+	@ExceptionHandler(DuplicateProductException.class)
+	ProblemDetail duplicate(DuplicateProductException ex) {
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+		body.setProperty("errors", Map.of(ex.getField(), ex.getMessage()));
+		return body;
 	}
 
 	@ExceptionHandler(InvalidFieldException.class)
