@@ -1,5 +1,5 @@
 // Site content from the backend (GET /api/site, SiteController): the company details in the header and footer,
-// and the home page's product tabs. The client's team edits both in the admin panel (#/admin/company, #/admin/photos).
+// and the home page's product tabs. The client's team edits both in the admin panel (/admin/company, /admin/photos).
 import { useEffect, useSyncExternalStore } from 'react'
 
 export interface Company {

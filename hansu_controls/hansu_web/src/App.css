@@ -753,17 +753,6 @@ textarea.input {
 .photo-form {
   max-width: 760px;
 }
-.password-form {
-  max-width: 520px;
-}
-.show-password {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  color: var(--text-h);
-  cursor: pointer;
-}
 
 /* ---------- Admin: company details and product photos ---------- */
 

@@ -59,18 +59,6 @@ export function signOut() {
   setSession(null)
 }
 
-/**
- * Changes the signed-in admin's password (backend: AdminAccountController). The request still signs in with the
- * current password; once it succeeds, the saved sign-in switches to the new one, so the admin stays signed in.
- * Rejects with FieldErrors (errors.currentPassword or errors.newPassword) when a field is wrong.
- */
-export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-  const current = session
-  if (!current) throw new ApiError(401, 'Your session has ended. Please sign in again')
-  await request('/api/admin/account/password', jsonBody('PUT', { currentPassword, newPassword }))
-  setSession({ username: current.username, header: basicHeader(current.username, newPassword) })
-}
-
 // ---------- Requests ----------
 
 /** 400/409 from the API: `errors` maps request fields (e.g. "title", "fileUrl") to messages. */
