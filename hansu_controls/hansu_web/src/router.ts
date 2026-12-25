@@ -15,7 +15,6 @@ export type Route =
   | { page: 'admin-photo-edit'; id: number }
   | { page: 'admin-tab-new' }
   | { page: 'admin-tab-edit'; id: number }
-  | { page: 'admin-password' }
 
 export type AdminRoute = Extract<Route, { page: `admin${string}` }>
 
@@ -35,7 +34,6 @@ export const paths = {
   adminPhotoEdit: (id: number) => `/admin/photos/${id}`,
   adminTabNew: () => '/admin/photos/tabs/new',
   adminTabEdit: (id: number) => `/admin/photos/tabs/${id}`,
-  adminPassword: () => '/admin/password',
 }
 
 /** The page for an address. A trailing slash is ignored; an address that matches nothing is "not found". */
@@ -49,7 +47,6 @@ export function parse(pathname: string): Route {
     '/admin/company': { page: 'admin-company' },
     '/admin/photos': { page: 'admin-photos' },
     '/admin/photos/tabs/new': { page: 'admin-tab-new' },
-    '/admin/password': { page: 'admin-password' },
   }
   if (exact[path]) return exact[path]
 
