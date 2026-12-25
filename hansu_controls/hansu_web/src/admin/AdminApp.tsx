@@ -8,6 +8,7 @@ import CompanyFormPage from './CompanyFormPage'
 import ProductPhotosPage from './ProductPhotosPage'
 import ProductPhotoFormPage from './ProductPhotoFormPage'
 import ProductGroupFormPage from './ProductGroupFormPage'
+import ChangePasswordPage from './ChangePasswordPage'
 import ProductListPage from './ProductListPage'
 import ProductFormPage from './ProductFormPage'
 
@@ -27,6 +28,7 @@ export default function AdminApp({ route }: { route: AdminRoute }) {
       {route.page === 'admin-photo-edit' && <ProductPhotoFormPage key={route.id} id={route.id} groupId={null} />}
       {route.page === 'admin-tab-new' && <ProductGroupFormPage key="new" id={null} />}
       {route.page === 'admin-tab-edit' && <ProductGroupFormPage key={route.id} id={route.id} />}
+      {route.page === 'admin-password' && <ChangePasswordPage username={session.username} />}
       {/* Parked product admin (see CLAUDE.md): reachable by URL only. */}
       {route.page === 'admin-products' && <ProductListPage />}
       {route.page === 'admin-new' && <ProductFormPage key="new" code={null} />}
@@ -56,6 +58,9 @@ function AdminShell({ username, route, children }: { username: string; route: Ad
             <a href={paths.admin()} className="admin-nav-link" aria-current={current('catalogues')}>Catalogues</a>
             <a href={paths.home()} className="admin-nav-link" target="_blank" rel="noreferrer">View website ↗</a>
             <span className="muted">{username}</span>
+            <a href={paths.adminPassword()} className="admin-nav-link" aria-current={route.page === 'admin-password' ? 'page' : undefined}>
+              Change password
+            </a>
             <button type="button" className="link-btn" onClick={signOut}>Sign out</button>
           </nav>
         </div>

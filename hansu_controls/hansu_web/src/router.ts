@@ -18,6 +18,7 @@ export type Route =
   | { page: 'admin-photo-edit'; id: number }
   | { page: 'admin-tab-new' }
   | { page: 'admin-tab-edit'; id: number }
+  | { page: 'admin-password' }
   | { page: 'admin-products' }
   | { page: 'admin-new' }
   | { page: 'admin-edit'; code: string }
@@ -44,6 +45,7 @@ export const paths = {
   adminPhotoEdit: (id: number) => `/admin/photos/${id}`,
   adminTabNew: () => '/admin/photos/tabs/new',
   adminTabEdit: (id: number) => `/admin/photos/tabs/${id}`,
+  adminPassword: () => '/admin/password',
   // Parked product admin: reachable by URL, not linked from the Phase 1 admin.
   adminProducts: () => '/admin/products',
   adminNew: () => '/admin/new',
@@ -62,6 +64,7 @@ export function parse(pathname: string): Route {
     '/admin/company': { page: 'admin-company' },
     '/admin/photos': { page: 'admin-photos' },
     '/admin/photos/tabs/new': { page: 'admin-tab-new' },
+    '/admin/password': { page: 'admin-password' },
     '/admin/products': { page: 'admin-products' },
     '/admin/new': { page: 'admin-new' },
   }
