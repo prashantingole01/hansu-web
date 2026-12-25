@@ -83,10 +83,11 @@ class AdminCatalogueControllerTest {
 
 		mvc.perform(admin(get("/api/admin/catalogues")))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[0].id").value(2))
-				.andExpect(jsonPath("$[0].fileUrl").value(FILE))
-				.andExpect(jsonPath("$[0].sizeBytes").value(1234))
-				.andExpect(jsonPath("$[1].id").value(1));
+				.andExpect(jsonPath("$.catalogues[0].id").value(2))
+				.andExpect(jsonPath("$.catalogues[0].fileUrl").value(FILE))
+				.andExpect(jsonPath("$.catalogues[0].sizeBytes").value(1234))
+				.andExpect(jsonPath("$.catalogues[1].id").value(1))
+				.andExpect(jsonPath("$.maxCatalogues").value(30));
 	}
 
 	@Test
@@ -127,6 +128,16 @@ class AdminCatalogueControllerTest {
 		mvc.perform(json(post("/api/admin/catalogues"), VALID))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.errors.fileUrl").value("The uploaded PDF wasn't found. Upload it again."));
+	}
+
+	@Test
+	void aFullListIs409WithTheReason() throws Exception {
+		given(service.create(any())).willThrow(new ResponseStatusException(HttpStatus.CONFLICT,
+				"There are already 30 catalogues, the most the list can hold. Delete one first."));
+
+		mvc.perform(json(post("/api/admin/catalogues"), VALID))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.detail").value("There are already 30 catalogues, the most the list can hold. Delete one first."));
 	}
 
 	@Test

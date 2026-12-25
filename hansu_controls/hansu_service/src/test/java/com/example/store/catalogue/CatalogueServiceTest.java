@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -97,6 +98,30 @@ class CatalogueServiceTest {
 		assertThatThrownBy(() -> service.create(new CatalogueRequest("X", gone)))
 				.isInstanceOfSatisfying(InvalidFieldException.class, e -> assertThat(e.getField()).isEqualTo("fileUrl"));
 		verify(repo, never()).saveAndFlush(any());
+	}
+
+	@Test
+	void aFullListTakesNoNewCataloguesButTheyCanStillBeEdited() throws Exception {
+		String url = upload(PDF);
+		given(repo.saveAndFlush(any())).willAnswer(inv -> {
+			Catalogue c = inv.getArgument(0);
+			ReflectionTestUtils.setField(c, "id", 9L);
+			return c;
+		});
+		given(repo.count()).willReturn(29L);
+		service.create(new CatalogueRequest("The 30th", url));
+
+		given(repo.count()).willReturn(30L);
+		assertThatThrownBy(() -> service.create(new CatalogueRequest("The 31st", url)))
+				.isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+					assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+					assertThat(e.getReason()).isEqualTo("There are already 30 catalogues, the most the list can hold. Delete one first.");
+				});
+		verify(repo, times(1)).saveAndFlush(any());
+
+		Catalogue c = catalogue(1, url, 1);
+		given(repo.findById(1L)).willReturn(Optional.of(c));
+		assertThat(service.update(1, new CatalogueRequest("Renamed", url))).hasValueSatisfying(a -> assertThat(a.title()).isEqualTo("Renamed"));
 	}
 
 	@Test

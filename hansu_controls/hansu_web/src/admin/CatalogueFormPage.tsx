@@ -4,13 +4,31 @@ import { useApi } from '../useApi'
 import { LoadError, Loading } from '../components/Status'
 import Field from './Field'
 import FileUpload from './FileUpload'
-import { createCatalogue, FieldErrors, getCatalogue, updateCatalogue, type AdminCatalogue } from './api'
+import { createCatalogue, FieldErrors, getCatalogue, listCatalogues, updateCatalogue, type AdminCatalogue } from './api'
 import { flashOnNextPage } from './flash'
 
 /** Add a catalogue (id null) or edit one: a title and its PDF. Saving goes back to the list. */
 export default function CatalogueFormPage({ id }: { id: number | null }) {
-  if (id === null) return <CatalogueForm initial={null} />
+  if (id === null) return <NewLoader />
   return <EditLoader id={id} />
+}
+
+/** Checks there is room before showing the Add form, so nobody uploads a PDF that can't be saved. */
+function NewLoader() {
+  const { data, error, loading, retry } = useApi('admin-catalogue-room', listCatalogues)
+
+  if (error) return <main className="page"><LoadError error={error} onRetry={retry} /></main>
+  if (loading || data === undefined) return <main className="page"><Loading label="Loading…" /></main>
+  if (data.catalogues.length >= data.maxCatalogues) {
+    return (
+      <main className="page">
+        <a className="back" href={paths.admin()}>← All catalogues</a>
+        <h1>The list is full</h1>
+        <p className="muted">The Catalogues page can hold {data.maxCatalogues} catalogues. Delete one to make room for a new one.</p>
+      </main>
+    )
+  }
+  return <CatalogueForm initial={null} />
 }
 
 function EditLoader({ id }: { id: number }) {

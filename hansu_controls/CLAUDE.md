@@ -59,6 +59,10 @@ Catalogue list, built end to end:
   `catalogues` folder, 20 MB limit.
 - Admin screen at `/admin`: list in page order with Edit, View and Delete; add/edit form with Title and PDF (Browse,
   then Upload, then Save). New catalogues go at the bottom (reordering is on `unpaid-extras`).
+- At most 30 catalogues (decided 2026-12-25, given free on `main`): `MAX_CATALOGUES` in `CatalogueService`.
+  `GET /api/admin/catalogues` answers `{catalogues, maxCatalogues}`, and the API refuses the 31st with a 409. On
+  `/admin` a full list's "+ Add catalogue" is greyed out with the note "The list is full"; `/admin/catalogues/new`
+  checks first and shows "The list is full" before any PDF is uploaded. Editing and deleting still work.
 
 Admin sign-in (decided 2026-12-24):
 - One admin user in the `admin_users` table (`V6__admin_users.sql`, `account/` package), password stored as bcrypt.
@@ -84,7 +88,7 @@ Still to do:
   products that only have dimension drawings (WP Start Stop PB Station, FRP PB Station with Ammeter), and the
   official ISO badge files (replaced in `public/badges/`, not through admin).
 - Go-live: the Mumbai server, HTTPS on their domain, daily backups, uptime monitoring, Google Search Console.
-- Deliverables: admin guide (PDF, mention the 30-products-per-tab limit), recorded one-hour training, hosting and domain in the client's name.
+- Deliverables: admin guide (PDF, mention the limits: 30 products per tab, 30 catalogues), recorded one-hour training, hosting and domain in the client's name.
 - Don't start About Us or its admin screens (not paid).
 
 ### Phase 1 scope in full
@@ -104,7 +108,7 @@ clean page addresses and page titles, and Google Search Console.
 
 Built beyond the quote's wording and kept in the paid scope (decided 2026-12-25): product tab management (add,
 rename, delete tabs; add, delete products), the footer's registration numbers, ISO badges and map link, and the
-30-products-per-tab limit.
+limits of 30 products per tab and 30 catalogues.
 Reordering and moving products between tabs were moved to `unpaid-extras` the same day.
 
 Not in Phase 1: About Us, product filters, datasheet and drawing pages, offline downloads, enquiry forms, email

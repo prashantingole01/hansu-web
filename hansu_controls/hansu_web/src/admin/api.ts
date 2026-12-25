@@ -245,9 +245,16 @@ export interface CatalogueRequest {
   fileUrl: string
 }
 
-/** Every catalogue in page order. */
+export interface AdminCatalogueList {
+  /** Every catalogue in page order. */
+  catalogues: AdminCatalogue[]
+  /** The most catalogues the list can hold; the API refuses one more (409). */
+  maxCatalogues: number
+}
+
+/** Every catalogue in page order, and the most the list can hold. */
 export function listCatalogues(signal?: AbortSignal) {
-  return request<AdminCatalogue[]>('/api/admin/catalogues', { signal })
+  return request<AdminCatalogueList>('/api/admin/catalogues', { signal })
 }
 
 /** Resolves to null when there is no catalogue with this id. */
@@ -260,7 +267,7 @@ export async function getCatalogue(id: number, signal?: AbortSignal): Promise<Ad
   }
 }
 
-/** Adds a catalogue at the end of the list. */
+/** Adds a catalogue at the end of the list; the API answers 409 when the list is full. */
 export function createCatalogue(body: CatalogueRequest) {
   return request<AdminCatalogue>('/api/admin/catalogues', {
     method: 'POST',

@@ -28,6 +28,9 @@ import java.util.stream.Collectors;
 @Transactional
 public class CatalogueService {
 
+	/** The most catalogues the list can hold. Adding one more is refused; delete one first. */
+	public static final int MAX_CATALOGUES = 30;
+
 	private final CatalogueRepository catalogues;
 	private final FileService files;
 
@@ -61,8 +64,12 @@ public class CatalogueService {
 		return catalogues.findById(id).map(AdminCatalogue::from);
 	}
 
-	/** Adds the catalogue at the end of the list. */
+	/** Adds the catalogue at the end of the list; 409 when the list already has {@link #MAX_CATALOGUES}. */
 	public AdminCatalogue create(CatalogueRequest req) {
+		if (catalogues.count() >= MAX_CATALOGUES) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT,
+					"There are already " + MAX_CATALOGUES + " catalogues, the most the list can hold. Delete one first.");
+		}
 		Catalogue c = new Catalogue(req.title().trim(), req.fileUrl(), sizeOf(req.fileUrl()), catalogues.findMaxSortOrder() + 1);
 		catalogues.saveAndFlush(c);
 		return AdminCatalogue.from(c);

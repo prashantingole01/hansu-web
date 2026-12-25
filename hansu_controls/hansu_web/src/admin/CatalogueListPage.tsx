@@ -9,12 +9,13 @@ import { clearFlash, peekFlash } from './flash'
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-/** Admin home: every catalogue in website order, with up/down, Edit and Delete. */
+/** Admin home: every catalogue in website order, with up/down, Edit and Delete. Adding is off once the list is full. */
 export default function CatalogueListPage() {
   const { data, error, retry } = useApi('admin-catalogues', listCatalogues)
   // The list after this page's own changes (reorder, delete); null until the first one.
   const [local, setLocal] = useState<AdminCatalogue[] | null>(null)
-  const rows = local ?? data
+  const rows = local ?? data?.catalogues
+  const full = rows !== undefined && data !== undefined && rows.length >= data.maxCatalogues
   const [busy, setBusy] = useState(false)
   const [alert, setAlert] = useState<string | null>(null)
   const [flash, setFlash] = useState(peekFlash)
@@ -95,9 +96,14 @@ export default function CatalogueListPage() {
           <h1>Catalogues</h1>
           <p className="muted admin-intro">Shown on the website's Catalogues page in this order. New catalogues are added at the bottom.</p>
         </div>
-        <a className="btn" href={paths.adminCatalogueNew()}>+ Add catalogue</a>
+        {full ? (
+          <button type="button" className="btn" disabled aria-describedby="catalogues-full">+ Add catalogue</button>
+        ) : (
+          <a className="btn" href={paths.adminCatalogueNew()}>+ Add catalogue</a>
+        )}
       </header>
 
+      {full && <p id="catalogues-full" className="form-note">The list is full.</p>}
       {flash && <p className="form-flash" role="status">{flash}</p>}
       {alert && (
         <p className="form-alert" role="alert">

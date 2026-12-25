@@ -36,6 +36,10 @@ public final class CatalogueDtos {
 		}
 	}
 
+	/** GET /api/admin/catalogues: every catalogue in page order, and the most the list can hold. */
+	public record AdminCatalogueList(List<AdminCatalogue> catalogues, int maxCatalogues) {
+	}
+
 	/**
 	 * Body of POST /api/admin/catalogues and PUT /api/admin/catalogues/{id}.
 	 * Upload the PDF to POST /api/admin/files (kind=catalogue) first and send the URL it returns.
