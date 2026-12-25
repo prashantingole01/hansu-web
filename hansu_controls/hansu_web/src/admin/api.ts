@@ -193,16 +193,6 @@ export function deleteGroup(id: number) {
   return request<void>(`/api/admin/product-groups/${id}`, { method: 'DELETE' })
 }
 
-/** Saves the tab order. `ids` must list every tab once; 409 if the list changed meanwhile. */
-export function reorderGroups(ids: number[]) {
-  return request<AdminGroup[]>('/api/admin/product-groups/order', jsonBody('PUT', { ids }))
-}
-
-/** Saves the order of one tab's products. `ids` must list every product in the tab once. */
-export function reorderPhotos(groupId: number, ids: number[]) {
-  return request<AdminPhoto[]>(`/api/admin/product-groups/${groupId}/order`, jsonBody('PUT', { ids }))
-}
-
 export function getPhoto(id: number, signal?: AbortSignal) {
   return orNull(request<AdminPhoto>(`/api/admin/product-photos/${id}`, { signal }))
 }
@@ -275,15 +265,6 @@ export function updateCatalogue(id: number, body: CatalogueRequest) {
 /** Removes the catalogue from the site and deletes its PDF. */
 export function deleteCatalogue(id: number) {
   return request<void>(`/api/admin/catalogues/${id}`, { method: 'DELETE' })
-}
-
-/** Saves a new page order. `ids` must list every catalogue once; the API answers 409 if the list changed meanwhile. */
-export function reorderCatalogues(ids: number[]) {
-  return request<AdminCatalogue[]>('/api/admin/catalogues/order', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids }),
-  })
 }
 
 // ---------- Products (parked) ----------

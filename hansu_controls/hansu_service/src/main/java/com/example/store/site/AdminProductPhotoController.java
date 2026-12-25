@@ -3,7 +3,6 @@ package com.example.store.site;
 import com.example.store.site.SiteDtos.AdminGroup;
 import com.example.store.site.SiteDtos.AdminPhoto;
 import com.example.store.site.SiteDtos.GroupRequest;
-import com.example.store.site.SiteDtos.OrderRequest;
 import com.example.store.site.SiteDtos.PhotoRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -61,18 +60,6 @@ public class AdminProductPhotoController {
 			throw groupNotFound(id);
 		}
 		return ResponseEntity.noContent().build();
-	}
-
-	/** Sets the tab order: body {"ids": [...]} lists every tab id once. */
-	@PutMapping(path = "/product-groups/order", consumes = MediaType.APPLICATION_JSON_VALUE)
-	public List<AdminGroup> reorderGroups(@Valid @RequestBody OrderRequest req) {
-		return service.reorderGroups(req.ids());
-	}
-
-	/** Sets the order of one tab's products: body {"ids": [...]} lists every product in the tab once. */
-	@PutMapping(path = "/product-groups/{id}/order", consumes = MediaType.APPLICATION_JSON_VALUE)
-	public List<AdminPhoto> reorderPhotos(@PathVariable long id, @Valid @RequestBody OrderRequest req) {
-		return service.reorderPhotos(id, req.ids()).orElseThrow(() -> groupNotFound(id));
 	}
 
 	// ---------- Products ----------

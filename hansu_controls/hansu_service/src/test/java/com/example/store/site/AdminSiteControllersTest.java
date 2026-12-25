@@ -176,7 +176,6 @@ class AdminSiteControllersTest {
 		given(photoService.updatePhoto(eq(99L), any(PhotoRequest.class))).willReturn(Optional.empty());
 		given(photoService.deletePhoto(99)).willReturn(false);
 		given(photoService.deletePhoto(10)).willReturn(true);
-		given(photoService.reorderPhotos(eq(99L), any())).willReturn(Optional.empty());
 
 		mvc.perform(json(put("/api/admin/product-groups/99"), "{\"name\": \"X\"}")).andExpect(status().isNotFound());
 		mvc.perform(admin(delete("/api/admin/product-groups/99"))).andExpect(status().isNotFound());
@@ -188,18 +187,5 @@ class AdminSiteControllersTest {
 		mvc.perform(admin(delete("/api/admin/product-photos/10"))).andExpect(status().isNoContent());
 		mvc.perform(admin(get("/api/admin/product-photos/99"))).andExpect(status().isNotFound());
 		mvc.perform(admin(get("/api/admin/product-groups/99"))).andExpect(status().isNotFound());
-		mvc.perform(json(put("/api/admin/product-groups/99/order"), "{\"ids\": []}")).andExpect(status().isNotFound());
-	}
-
-	@Test
-	void reorderEndpoints() throws Exception {
-		given(photoService.reorderGroups(List.of(3L, 1L))).willReturn(List.of());
-		given(photoService.reorderPhotos(1L, List.of(11L, 10L))).willReturn(Optional.of(List.of(photo(11), photo(10))));
-
-		mvc.perform(json(put("/api/admin/product-groups/order"), "{\"ids\": [3, 1]}")).andExpect(status().isOk());
-		mvc.perform(json(put("/api/admin/product-groups/1/order"), "{\"ids\": [11, 10]}"))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[0].id").value(11));
-		mvc.perform(json(put("/api/admin/product-groups/order"), "{}")).andExpect(status().isBadRequest());
 	}
 }
