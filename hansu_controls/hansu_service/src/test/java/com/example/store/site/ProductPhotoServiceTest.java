@@ -236,14 +236,15 @@ class ProductPhotoServiceTest {
 	}
 
 	@Test
-	void movingToAnotherTabIsRefused() {
+	void movingToAnotherTabPutsItAtTheEnd() {
 		ProductPhoto p = photo(10, flameproof, "/products/a.webp", 2);
 		given(photos.findById(10L)).willReturn(Optional.of(p));
+		given(photos.findMaxSortOrder(3L)).willReturn(3);
 
-		assertThatThrownBy(() -> service.updatePhoto(10, new PhotoRequest(3L, "Product 10", "/products/a.webp")))
-				.isInstanceOfSatisfying(InvalidFieldException.class, e -> assertThat(e.getField()).isEqualTo("groupId"));
-		assertThat(p.getGroup()).isSameAs(flameproof);
-		assertThat(p.getSortOrder()).isEqualTo(2);
+		AdminPhoto moved = service.updatePhoto(10, new PhotoRequest(3L, "Product 10", "/products/a.webp")).orElseThrow();
+
+		assertThat(moved.groupId()).isEqualTo(3);
+		assertThat(p.getSortOrder()).isEqualTo(4);
 	}
 
 	@Test

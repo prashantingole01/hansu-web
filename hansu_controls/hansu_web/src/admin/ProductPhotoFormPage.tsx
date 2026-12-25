@@ -7,7 +7,7 @@ import FileUpload from './FileUpload'
 import { createPhoto, FieldErrors, getPhoto, listGroups, updatePhoto, type AdminGroup, type AdminPhoto } from './api'
 import { flashOnNextPage } from './flash'
 
-/** Add a product to a tab (id null, groupId the tab) or edit one (id set): its name and photo. Its tab can't change. */
+/** Add a product to a tab (id null, groupId the tab) or edit one (id set): its tab, name and photo. */
 export default function ProductPhotoFormPage({ id, groupId }: { id: number | null; groupId: number | null }) {
   const { data, error, loading, retry } = useApi(`admin-product-photo:${id ?? 'new'}`, async (signal) => {
     const [groups, photo] = await Promise.all([listGroups(signal), id === null ? Promise.resolve(null) : getPhoto(id, signal)])
@@ -52,6 +52,7 @@ function PhotoForm({ groups, initial, groupId }: { groups: AdminGroup[]; initial
 
   const groupName = groups.find((g) => g.id === group)?.name ?? ''
   const dirty = group !== startGroup || name !== (initial?.name ?? '') || imageUrl !== (initial?.imageUrl ?? '') || pendingUpload
+  const movesTab = !isNew && group !== initial.groupId
 
   useEffect(() => {
     if (!dirty) return
@@ -117,19 +118,13 @@ function PhotoForm({ groups, initial, groupId }: { groups: AdminGroup[]; initial
       <form className="admin-form photo-form" onSubmit={submit} noValidate>
         <section className="card form-section">
           <div className="form-grid">
-            {isNew ? (
-              <Field label="Tab" error={errors.groupId} hint="The home page tab it is shown under." required>
-                <select className="input" value={group} onChange={(e) => setGroup(Number(e.target.value))} aria-invalid={errors.groupId ? true : undefined}>
-                  {groups.map((g) => (
-                    <option key={g.id} value={g.id}>{g.name}</option>
-                  ))}
-                </select>
-              </Field>
-            ) : (
-              <Field label="Tab" error={errors.groupId} hint="The home page tab it is shown under.">
-                <output className="field-static">{groupName}</output>
-              </Field>
-            )}
+            <Field label="Tab" error={errors.groupId} hint={movesTab ? `It will go at the end of ${groupName}.` : 'The home page tab it is shown under.'} required>
+              <select className="input" value={group} onChange={(e) => setGroup(Number(e.target.value))} aria-invalid={errors.groupId ? true : undefined}>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>{g.name}</option>
+                ))}
+              </select>
+            </Field>
             <Field
               label="Product name"
               error={errors.name}

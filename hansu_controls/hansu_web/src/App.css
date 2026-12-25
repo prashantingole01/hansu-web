@@ -753,11 +753,6 @@ textarea.input {
 .photo-form {
   max-width: 760px;
 }
-.field-static {
-  padding: 8px 0;
-  color: var(--text-h);
-  font-weight: 500;
-}
 .password-form {
   max-width: 520px;
 }

@@ -133,7 +133,7 @@ export default function ProductPhotosPage() {
       setNotice({
         groupId: group.id,
         kind: 'error',
-        message: `This tab still has ${productCount(group.photos.length)}, so it can't be deleted. Delete its products first.`,
+        message: `This tab still has ${productCount(group.photos.length)}, so it can't be deleted. Move them to another tab (Edit, then Tab) or delete them first.`,
       })
       return
     }
