@@ -69,22 +69,7 @@ export function parse(pathname: string): Route {
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach((l) => l())
 
-// Addresses from before clean URLs (/#/catalogues) still work: swap them for the clean form, both on load and when
-// one is opened while the site is already showing (the browser then changes only the hash, without a page load).
-function replaceOldHashAddress() {
-  if (!window.location.hash.startsWith('#/')) return false
-  window.history.replaceState(null, '', window.location.hash.slice(1))
-  return true
-}
-replaceOldHashAddress()
-
 window.addEventListener('popstate', notify)
-window.addEventListener('hashchange', () => {
-  if (replaceOldHashAddress()) {
-    window.scrollTo(0, 0)
-    notify()
-  }
-})
 
 /** Goes to an address inside the site without reloading the page, and starts at its top. */
 export function navigate(path: string) {

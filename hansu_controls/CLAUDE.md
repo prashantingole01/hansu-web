@@ -52,8 +52,8 @@ Admin sign-in (decided 2026-12-24):
 - No "forgot password" (decided). To reset: delete the `admin_users` row and restart with `ADMIN_PASSWORD` set.
 
 Clean page addresses:
-- `src/router.ts` uses the History API: `/catalogues`, `/admin/photos/3`, no `#/`. Old `#/...` links are rewritten to
-  the clean form. An unknown address shows a "Page not found" page (with a noindex tag).
+- `src/router.ts` uses the History API: `/catalogues`, `/admin/photos/3`, no `#/` (the site was never live with
+  `#/` addresses, so nothing redirects them). An unknown address shows a "Page not found" page (with a noindex tag).
 - In production, Spring Boot serves the website from the same jar (decided): `./mvnw -Pwebsite package` builds
   `hansu_web` into it. `config/WebsiteConfig` answers page addresses with `index.html`, caches `/assets/**` for a
   year and sends everything else no-cache. An unknown `/api/...` address is still a 404 (401 when not signed in).
