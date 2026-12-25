@@ -24,6 +24,9 @@ import java.util.stream.Collectors;
 @Transactional
 public class ProductPhotoService {
 
+	/** The most products one tab can hold. Adding one more is refused; delete one first, or add a new tab. */
+	public static final int MAX_PHOTOS_PER_TAB = 30;
+
 	private final ProductGroupRepository groups;
 	private final ProductPhotoRepository photos;
 	private final FileService files;
@@ -111,9 +114,10 @@ public class ProductPhotoService {
 
 	// ---------- Photos ----------
 
-	/** Adds a product at the end of its tab. */
+	/** Adds a product at the end of its tab, unless the tab already has {@link #MAX_PHOTOS_PER_TAB}. */
 	public AdminPhoto createPhoto(PhotoRequest req) {
 		ProductGroup group = requireGroup(req.groupId());
+		requireRoomIn(group);
 		requireUploadedPhoto(req.imageUrl());
 		ProductPhoto p = new ProductPhoto(group, req.name().trim(), req.imageUrl(), photos.findMaxSortOrder(group.getId()) + 1);
 		photos.saveAndFlush(p);
@@ -165,12 +169,19 @@ public class ProductPhotoService {
 	}
 
 	private static AdminGroup adminGroup(ProductGroup g, List<ProductPhoto> inGroup) {
-		return new AdminGroup(g.getId(), g.getName(), inGroup.stream().map(AdminPhoto::from).toList());
+		return new AdminGroup(g.getId(), g.getName(), inGroup.stream().map(AdminPhoto::from).toList(), MAX_PHOTOS_PER_TAB);
 	}
 
 	private ProductGroup requireGroup(Long id) {
 		return groups.findById(id)
 				.orElseThrow(() -> new InvalidFieldException("groupId", "That tab no longer exists. Reload the page and choose another."));
+	}
+
+	private void requireRoomIn(ProductGroup group) {
+		if (photos.countByGroup_Id(group.getId()) >= MAX_PHOTOS_PER_TAB) {
+			throw new InvalidFieldException("groupId", "The tab \"" + group.getName() + "\" already has " + MAX_PHOTOS_PER_TAB
+					+ " products, the most a tab can hold. Delete one of them first, or add a new tab.");
+		}
 	}
 
 	private void requireUploadedPhoto(String url) {
@@ -186,7 +197,6 @@ public class ProductPhotoService {
 		}
 	}
 
-	/** whatChanged: the start of the 409 message, e.g. "The list of tabs has changed". */
 	private static InvalidFieldException duplicateName(String name) {
 		return new InvalidFieldException("name", "There is already a tab called \"" + name + "\".");
 	}

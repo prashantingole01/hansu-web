@@ -150,7 +150,12 @@ export interface AdminGroup {
   id: number
   name: string
   photos: AdminPhoto[]
+  /** The most products the tab can hold; the API refuses one more. */
+  maxPhotos: number
 }
+
+/** True when the tab can't take another product. */
+export const isFull = (group: AdminGroup) => group.photos.length >= group.maxPhotos
 
 export interface PhotoRequest {
   groupId: number
