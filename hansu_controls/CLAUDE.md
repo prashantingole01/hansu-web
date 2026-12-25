@@ -10,17 +10,47 @@ the "Version 2 (23 Dec 2026)" tab is current, "Version 1" is kept for reference)
 live 3 weeks (15 working days) after the advance, working demo on day 10.
 Build only what the quote lists. Anything else is a change request.
 
-### Working on now: catalogue list
-The home page design is done (still static data in `src/data/company.ts`). The catalogue list is built end to end:
-- Public page at `#/catalogues`: one row per PDF with View (opens in a new tab) and Download, loaded from `/api/catalogues`.
+### Built so far: home page, catalogue list, admin sign-in, clean page addresses
+Home page, editable from admin (decided 2026-12-24):
+- Header details come from `GET /api/site`: logo, name, full address, short address (top bar), phone numbers, emails.
+  Admin screen `/admin/company`. Only these are editable: the tagline, ISO text and badges, and registration numbers
+  (GSTIN, GeM, Udyam) stay fixed in `src/data/company.ts`.
+- Product photos are tabs with products (name + photo), also from `/api/site`. Admin screen `/admin/photos`: add,
+  rename, reorder and delete tabs; add, edit, move between tabs, reorder and delete products. A tab can only be deleted
+  once it is empty; empty tabs are hidden on the website.
+- Backend: `site/` package, tables `company_details` (one row), `product_groups`, `product_photos`
+  (`V5__home_page.sql`, seeded with the old static data). Seeded logo and photos point at the frontend's own files
+  (`/logo.png`, `/products/...`) until the admin uploads replacements.
+
+Catalogue list, built end to end:
+- Public page at `/catalogues`: one row per PDF with View (opens in a new tab) and Download, loaded from `/api/catalogues`.
 - Backend: `catalogue/` package, `catalogues` table (`V4__catalogues.sql`), PDFs stored through `FileService` in the
   `catalogues` folder, 20 MB limit.
-- Admin screen at `#/admin`: list in page order with up/down buttons, Edit, View and Delete; add/edit form with Title
+- Admin screen at `/admin`: list in page order with up/down buttons, Edit, View and Delete; add/edit form with Title
   and PDF (Browse, then Upload, then Save). New catalogues go at the bottom.
-- Still to do: load the client's 14 PDFs through the admin screen once they send them.
-- Don't start About Us or the other admin screens yet.
-- The quote prices the home page as editable from admin ("Home page with dynamic header", ₹20,000), so the home
-  page's company details and product photos still have to move to the backend later.
+
+Admin sign-in (decided 2026-12-24):
+- One admin user in the `admin_users` table (`V6__admin_users.sql`, `account/` package), password stored as bcrypt.
+  On a start with an empty table, the app creates it from `ADMIN_USERNAME` (default `admin`) and `ADMIN_PASSWORD`
+  (`admin-dev` in dev), and refuses to start if `ADMIN_PASSWORD` is empty. Once the user exists, both are ignored.
+- Change-password screen at `/admin/password` (linked in the admin menu): asks for the current password; the new one
+  must be 12 to 64 characters, differ from the current one and not contain the username.
+- No "forgot password" (decided). To reset: delete the `admin_users` row and restart with `ADMIN_PASSWORD` set.
+
+Clean page addresses:
+- `src/router.ts` uses the History API: `/catalogues`, `/admin/photos/3`, no `#/`. Old `#/...` links are rewritten to
+  the clean form. An unknown address shows a "Page not found" page (with a noindex tag).
+- In production, Spring Boot serves the website from the same jar (decided): `./mvnw -Pwebsite package` builds
+  `hansu_web` into it. `config/WebsiteConfig` answers page addresses with `index.html`, caches `/assets/**` for a
+  year and sends everything else no-cache. An unknown `/api/...` address is still a 404 (401 when not signed in).
+
+Still to do:
+- Load the client's 14 PDFs through the admin screen once they send them.
+- Client material for the home page, uploaded through admin: a larger or vector logo (the current one is 122×41),
+  original product photos (the current ones are cut from their product sheet and enlarged), photos for the two
+  products that only have dimension drawings (WP Start Stop PB Station, FRP PB Station with Ammeter), and the
+  official ISO badge files (replaced in `public/badges/`, not through admin).
+- Don't start About Us or its admin screens yet.
 
 ### Full Phase 1 (later)
 Public website:
@@ -54,25 +84,39 @@ datasheet and drawing pages, and admin product editing. On `main` that code stay
 
 ## Layout
 - `hansu_service/`: Spring Boot 4 backend, Java 21, Maven wrapper. Package: `com.example.store`
+  - `site/`: home page content. Public `GET /api/site` (company details + tabs with products, no-cache); admin
+    `/api/admin/company`, `/api/admin/product-groups` (tabs, their order, and each tab's product order) and
+    `/api/admin/product-photos`
   - `catalogue/`: Phase 1 catalogue list. Public `GET /api/catalogues` and `GET /api/catalogues/{id}/{name}.pdf`
     (serves the PDF under its title); admin CRUD and `PUT /api/admin/catalogues/order` under `/api/admin/catalogues`
-  - `files/`: file upload and storage (`FileStorage` interface, `LocalFileStorage` implementation). Reuse it for catalogue PDFs, the logo and photos.
-  - `config/`: security (HTTP Basic on `/api/admin/**`), API error handling
+  - `files/`: file upload and storage (`FileStorage` interface, `LocalFileStorage` implementation). Each `FileKind`
+    has its own folder, types and size limit: catalogue PDFs 20 MB, logo 2 MB, product photos 5 MB (PNG, JPEG, WebP).
+  - `account/`: the admin user (`admin_users`), first-start creation (`AdminBootstrap`), `GET /api/admin/account`
+    and `PUT /api/admin/account/password`
+  - `config/`: security (HTTP Basic on `/api/admin/**`, users from `account/`), API error handling, serving the
+    built website (`WebsiteConfig`)
   - `product/`: parked product catalogue code (see above)
 - `hansu_web/`: React 19 + TypeScript + Vite frontend
   - `src/pages/`: public pages
   - `src/components/SiteHeader.tsx`, `SiteFooter.tsx`, `site.css`: top bar, sticky header (logo + menu) and footer, shared by every public page. Add new pages to the `NAV` list in `SiteHeader.tsx`.
-  - `src/data/company.ts`: company details, registration numbers, ISO badges, product photos (static until the admin panel edits them)
+  - `src/data/site.ts`: `useSite()` loads `/api/site` once per page load, shared by the header, footer and home page; phone and map link helpers
+  - `src/data/company.ts`: the details admin doesn't edit: tagline, ISO standard and badges, registration numbers
   - `src/data/catalogues.ts`: public catalogue list client (`/api/catalogues`), size and file name helpers
-  - `src/pageTitle.ts`: per-page browser tab titles (the hash router keeps one HTML page)
+  - `src/pageTitle.ts`: per-page browser tab titles (the site is one HTML page)
   - Shared page frame classes (`site-page`, `site-container`, `site-page-head`) live in `site.css`
-  - `src/admin/`: admin panel. `#/admin` is the catalogue list; the parked product admin is at `#/admin/products` (not linked)
-  - `src/router.ts`: hash-based routes
+  - `src/admin/`: admin panel. Menu, in this order: Company (`/admin/company`), Products (`/admin/photos`, the home
+    page tabs), Catalogues (`/admin`, also the page that opens after sign-in), then Change password
+    (`/admin/password`) beside the user name. The parked product admin is at `/admin/products` (not linked). On the
+    Products screen, messages about a tab show inside that tab's section.
+  - `src/router.ts`: page addresses (`paths` builds them, `parse` reads them). A plain `<a href="/...">` inside the
+    site moves without a page reload; links to `/api/`, files, other sites or new tabs are left to the browser.
 
 ## Commands
 Backend (from `hansu_service/`):
 - Run: `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` (needs MySQL on localhost:3306, db `store`)
 - Test: `./mvnw test`
+- Production jar with the website inside: `./mvnw -Pwebsite package` (runs `npm ci` and `npm run build` in
+  `hansu_web/`), then `java -jar target/backend-0.0.1-SNAPSHOT.jar` with the database and `ADMIN_PASSWORD` set
 
 Frontend (from `hansu_web/`):
 - Dev server: `npm run dev` (sends `/api` requests to localhost:8080)
@@ -85,7 +129,6 @@ Frontend (from `hansu_web/`):
 - Never commit `.env` files, `.pem` files or credentials.
 
 ## Phase 1 changes still to make to the existing code
-- Store the admin user in the database. Today the password comes from `ADMIN_PASSWORD` (`admin-dev` in dev), which a password-change screen can't update.
 - Production keeps uploads on the server's own disk (`LocalFileStorage`), not Cloudflare R2.
 
 ## Gotchas
@@ -93,4 +136,11 @@ Frontend (from `hansu_web/`):
   Docker container `store-mysql` (`docker start store-mysql`).
 - `BackendApplicationTests` boots the whole app with no profile, so it has no database address and fails in
   `./mvnw test`. The other tests don't need a database.
-- Uploads that are never saved to a catalogue (uploaded, then Cancel) stay in the uploads folder; nothing cleans them up yet.
+- Uploads that are never saved (uploaded, then Cancel, on any admin form) stay in the uploads folder; nothing cleans them up yet.
+- The seeded logo and product photos (`/logo.png`, `/products/...`) are frontend files. Once the admin replaces one, the
+  API only accepts uploads, so it can't be set back to the frontend file except by SQL.
+- `./mvnw -Pwebsite package` runs `npm ci`, which deletes and reinstalls `hansu_web/node_modules`.
+- The "Page not found" page comes back with HTTP 200 (the server can't tell which page addresses exist). The noindex
+  tag keeps it out of Google; Search Console may list such addresses as "soft 404".
+- `@WebMvcTest` classes `@Import(TestAdminUser.class)` (admin / `test-pass`), because security now reads users from
+  the database.

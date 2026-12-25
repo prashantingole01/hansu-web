@@ -3,6 +3,7 @@ package com.example.store.catalogue;
 import com.example.store.catalogue.CatalogueDtos.CatalogueItem;
 import com.example.store.catalogue.CatalogueService.CatalogueFile;
 import com.example.store.config.SecurityConfig;
+import com.example.store.config.TestAdminUser;
 import com.example.store.files.FileService.Download;
 import com.example.store.files.FileType;
 import org.junit.jupiter.api.Test;
@@ -10,7 +11,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -23,8 +23,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(CatalogueController.class)
-@Import(SecurityConfig.class)
-@TestPropertySource(properties = {"app.admin.username=admin", "app.admin.password=test-pass"})
+@Import({SecurityConfig.class, TestAdminUser.class})
 class CatalogueControllerTest {
 
 	static final byte[] PDF = "%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF".getBytes(StandardCharsets.US_ASCII);

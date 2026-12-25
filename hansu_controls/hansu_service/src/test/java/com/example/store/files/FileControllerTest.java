@@ -1,6 +1,7 @@
 package com.example.store.files;
 
 import com.example.store.config.SecurityConfig;
+import com.example.store.config.TestAdminUser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(FileController.class)
-@Import({SecurityConfig.class, FileService.class, LocalFileStorage.class})
+@Import({SecurityConfig.class, TestAdminUser.class, FileService.class, LocalFileStorage.class})
 class FileControllerTest {
 
 	static final byte[] PDF = "%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF".getBytes(StandardCharsets.US_ASCII);
@@ -35,7 +36,6 @@ class FileControllerTest {
 	@DynamicPropertySource
 	static void props(DynamicPropertyRegistry r) {
 		r.add("app.storage.local-dir", uploads::toString);
-		r.add("app.admin.password", () -> "test-pass");
 	}
 
 	@Autowired
@@ -96,6 +96,26 @@ class FileControllerTest {
 		mvc.perform(upload("drawing", "x.svg", svg)).andExpect(status().isUnsupportedMediaType());
 		mvc.perform(upload("drawing", "empty.pdf", new byte[0])).andExpect(status().isUnsupportedMediaType());
 		mvc.perform(upload("photo", "x.pdf", PDF)).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void logosAndProductPhotosAreImagesWithTheirOwnSizeLimits() throws Exception {
+		mvc.perform(upload("logo", "logo.png", PNG))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.matchesPattern("/api/files/logos/[0-9a-f-]{36}\\.png")));
+		mvc.perform(upload("product_photo", "photo.png", PNG))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.matchesPattern("/api/files/photos/[0-9a-f-]{36}\\.png")));
+		mvc.perform(upload("product_photo", "photo.pdf", PDF))
+				.andExpect(status().isUnsupportedMediaType())
+				.andExpect(jsonPath("$.errors.file").value("A product photo must be JPEG, PNG, WEBP"));
+
+		byte[] big = new byte[2 * 1024 * 1024 + 1];
+		System.arraycopy(PNG, 0, big, 0, PNG.length);
+		mvc.perform(upload("logo", "big.png", big))
+				.andExpect(status().isContentTooLarge())
+				.andExpect(jsonPath("$.errors.file").value("The file is larger than 2 MB, the limit for a logo"));
+		mvc.perform(upload("product_photo", "big.png", big)).andExpect(status().isCreated());
 	}
 
 	@Test

@@ -114,6 +114,39 @@
   color: var(--text-h);
 }
 
+/* Loading and load-error messages, styled like the Catalogues page's empty state. */
+.products-status {
+  margin: 0;
+  padding: 32px 20px;
+  border: 1px dashed var(--site-line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+  text-align: center;
+}
+.products-status p {
+  margin: 0 0 12px;
+}
+.products-retry {
+  padding: 8px 14px;
+  border: 1px solid var(--site-line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.products-retry:hover {
+  border-color: #b6c3d1;
+  background: #f1f5f9;
+}
+.products-retry:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 @media (max-width: 760px) {
   /* Tabs share the full width on phones. */
   .product-tabs {

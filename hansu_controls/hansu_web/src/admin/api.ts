@@ -1,5 +1,5 @@
-// Client for the admin APIs (backend: AdminCatalogueController, and the parked AdminProductController),
-// plus the admin sign-in state.
+// Client for the admin APIs (backend: AdminCatalogueController, AdminCompanyController, AdminProductPhotoController,
+// and the parked AdminProductController), plus the admin sign-in state.
 import { useSyncExternalStore } from 'react'
 import { ApiError } from '../data/products'
 
@@ -59,6 +59,18 @@ export function signOut() {
   setSession(null)
 }
 
+/**
+ * Changes the signed-in admin's password (backend: AdminAccountController). The request still signs in with the
+ * current password; once it succeeds, the saved sign-in switches to the new one, so the admin stays signed in.
+ * Rejects with FieldErrors (errors.currentPassword or errors.newPassword) when a field is wrong.
+ */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const current = session
+  if (!current) throw new ApiError(401, 'Your session has ended. Please sign in again')
+  await request('/api/admin/account/password', jsonBody('PUT', { currentPassword, newPassword }))
+  setSession({ username: current.username, header: basicHeader(current.username, newPassword) })
+}
+
 // ---------- Requests ----------
 
 /** 400/409 from the API: `errors` maps request fields (e.g. "title", "fileUrl") to messages. */
@@ -91,6 +103,123 @@ async function request<T>(path: string, init: RequestInit = {}, useSession = tru
   const message = body?.detail ?? `Request failed (${res.status})`
   if (body?.errors) throw new FieldErrors(res.status, message, body.errors)
   throw new ApiError(res.status, message)
+}
+
+/** Options for a request with a JSON body. */
+function jsonBody(method: 'POST' | 'PUT', body: unknown): RequestInit {
+  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+}
+
+/** Resolves to null when the API answers 404. */
+async function orNull<T>(promise: Promise<T>): Promise<T | null> {
+  try {
+    return await promise
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null
+    throw e
+  }
+}
+
+// ---------- Company details (site header and footer) ----------
+
+export interface AdminCompany {
+  name: string
+  /** The current logo; send it back unchanged to keep it. */
+  logoUrl: string
+  /** Postal address, one line per entry. */
+  address: string[]
+  /** Short form for the top bar. */
+  shortAddress: string
+  /** Without +91; the first is the main number. */
+  phones: string[]
+  /** The first is the main address. */
+  emails: string[]
+  updatedAt: string | null
+}
+
+export type CompanyRequest = Omit<AdminCompany, 'updatedAt'>
+
+export function getCompany(signal?: AbortSignal) {
+  return request<AdminCompany>('/api/admin/company', { signal })
+}
+
+export function updateCompany(body: CompanyRequest) {
+  return request<AdminCompany>('/api/admin/company', jsonBody('PUT', body))
+}
+
+// ---------- Home page tabs and their product photos ----------
+
+export interface AdminPhoto {
+  id: number
+  groupId: number
+  name: string
+  /** The current photo; send it back unchanged to keep it. */
+  imageUrl: string
+}
+
+/** A tab with all its products, in page order. Tabs with no products are hidden on the website. */
+export interface AdminGroup {
+  id: number
+  name: string
+  photos: AdminPhoto[]
+}
+
+export interface PhotoRequest {
+  groupId: number
+  name: string
+  imageUrl: string
+}
+
+/** Every tab in page order, with its products. */
+export function listGroups(signal?: AbortSignal) {
+  return request<AdminGroup[]>('/api/admin/product-groups', { signal })
+}
+
+export function getGroup(id: number, signal?: AbortSignal) {
+  return orNull(request<AdminGroup>(`/api/admin/product-groups/${id}`, { signal }))
+}
+
+/** Adds a tab at the end. */
+export function createGroup(name: string) {
+  return request<AdminGroup>('/api/admin/product-groups', jsonBody('POST', { name }))
+}
+
+export function renameGroup(id: number, name: string) {
+  return request<AdminGroup>(`/api/admin/product-groups/${id}`, jsonBody('PUT', { name }))
+}
+
+/** Deletes an empty tab; the API answers 409 if it still has products. */
+export function deleteGroup(id: number) {
+  return request<void>(`/api/admin/product-groups/${id}`, { method: 'DELETE' })
+}
+
+/** Saves the tab order. `ids` must list every tab once; 409 if the list changed meanwhile. */
+export function reorderGroups(ids: number[]) {
+  return request<AdminGroup[]>('/api/admin/product-groups/order', jsonBody('PUT', { ids }))
+}
+
+/** Saves the order of one tab's products. `ids` must list every product in the tab once. */
+export function reorderPhotos(groupId: number, ids: number[]) {
+  return request<AdminPhoto[]>(`/api/admin/product-groups/${groupId}/order`, jsonBody('PUT', { ids }))
+}
+
+export function getPhoto(id: number, signal?: AbortSignal) {
+  return orNull(request<AdminPhoto>(`/api/admin/product-photos/${id}`, { signal }))
+}
+
+/** Adds a product at the end of its tab. */
+export function createPhoto(body: PhotoRequest) {
+  return request<AdminPhoto>('/api/admin/product-photos', jsonBody('POST', body))
+}
+
+/** A product moved to another tab goes to the end of that tab. */
+export function updatePhoto(id: number, body: PhotoRequest) {
+  return request<AdminPhoto>(`/api/admin/product-photos/${id}`, jsonBody('PUT', body))
+}
+
+/** Removes the product from the website and deletes its uploaded photo. */
+export function deletePhoto(id: number) {
+  return request<void>(`/api/admin/product-photos/${id}`, { method: 'DELETE' })
 }
 
 // ---------- Catalogues ----------
@@ -190,7 +319,7 @@ export interface ProductRequest {
 
 // ---------- Uploads ----------
 
-export type FileKind = 'catalogue' | 'datasheet' | 'drawing'
+export type FileKind = 'catalogue' | 'logo' | 'product_photo' | 'datasheet' | 'drawing'
 
 export interface UploadedFile {
   url: string
@@ -199,8 +328,16 @@ export interface UploadedFile {
   contentType: string
 }
 
-/** Must match spring.servlet.multipart.max-file-size in the backend. */
-export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+const MB = 1024 * 1024
+
+/** Must match each kind's limit in the backend's FileKind. */
+export const UPLOAD_LIMITS: Record<FileKind, number> = {
+  catalogue: 20 * MB,
+  logo: 2 * MB,
+  product_photo: 5 * MB,
+  datasheet: 20 * MB,
+  drawing: 20 * MB,
+}
 
 /** Uploaded files are served from here; anything else in a file field is an external link. */
 export const isUploadedUrl = (url: string) => url.startsWith('/api/files/')

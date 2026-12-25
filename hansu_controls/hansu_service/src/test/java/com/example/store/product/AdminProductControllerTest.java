@@ -1,6 +1,7 @@
 package com.example.store.product;
 
 import com.example.store.config.SecurityConfig;
+import com.example.store.config.TestAdminUser;
 import com.example.store.product.AdminProductDtos.AdminProduct;
 import com.example.store.product.AdminProductDtos.ProductRequest;
 import org.junit.jupiter.api.Test;
@@ -8,7 +9,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -23,8 +23,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(AdminProductController.class)
-@Import(SecurityConfig.class)
-@TestPropertySource(properties = {"app.admin.username=admin", "app.admin.password=test-pass"})
+@Import({SecurityConfig.class, TestAdminUser.class})
 class AdminProductControllerTest {
 
 	static final String VALID = """

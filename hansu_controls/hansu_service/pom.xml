@@ -105,4 +105,65 @@
 		</plugins>
 	</build>
 
+	<profiles>
+		<!--
+			Production build with the website inside the jar: ./mvnw -Pwebsite package
+			Builds hansu_web (npm ci, npm run build; needs Node.js) and copies hansu_web/dist into the jar's static
+			folder, where config.WebsiteConfig serves it. Without this profile the jar has only the API (dev uses Vite).
+		-->
+		<profile>
+			<id>website</id>
+			<properties>
+				<website.dir>${project.basedir}/../hansu_web</website.dir>
+			</properties>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>exec-maven-plugin</artifactId>
+						<version>3.5.1</version>
+						<executions>
+							<execution>
+								<id>website-npm-ci</id>
+								<phase>generate-resources</phase>
+								<goals><goal>exec</goal></goals>
+								<configuration>
+									<executable>npm</executable>
+									<workingDirectory>${website.dir}</workingDirectory>
+									<arguments><argument>ci</argument></arguments>
+								</configuration>
+							</execution>
+							<execution>
+								<id>website-build</id>
+								<phase>generate-resources</phase>
+								<goals><goal>exec</goal></goals>
+								<configuration>
+									<executable>npm</executable>
+									<workingDirectory>${website.dir}</workingDirectory>
+									<arguments><argument>run</argument><argument>build</argument></arguments>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+					<plugin>
+						<artifactId>maven-resources-plugin</artifactId>
+						<executions>
+							<execution>
+								<id>website-copy</id>
+								<phase>process-resources</phase>
+								<goals><goal>copy-resources</goal></goals>
+								<configuration>
+									<outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
+									<resources>
+										<resource><directory>${website.dir}/dist</directory></resource>
+									</resources>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
+
 </project>

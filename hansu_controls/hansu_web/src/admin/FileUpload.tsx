@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { isPdf } from '../data/products'
-import { FieldErrors, isUploadedUrl, MAX_UPLOAD_BYTES, uploadFile, type FileKind } from './api'
+import { FieldErrors, isUploadedUrl, UPLOAD_LIMITS, uploadFile, type FileKind } from './api'
+
+const IMAGES = { mime: ['image/png', 'image/jpeg', 'image/webp'], label: 'PNG, JPEG or WebP' }
 
 const ACCEPT: Record<FileKind, { mime: string[]; label: string }> = {
   catalogue: { mime: ['application/pdf'], label: 'PDF' },
+  logo: IMAGES,
+  product_photo: IMAGES,
   datasheet: { mime: ['application/pdf'], label: 'PDF' },
   drawing: { mime: ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'], label: 'PDF, PNG, JPEG or WebP' },
 }
@@ -17,10 +21,15 @@ interface Props {
   onPendingChange: (pending: boolean) => void
   /** Accessible name for the Browse button, e.g. "Datasheet PDF". */
   label: string
+  /** Extra advice after the accepted types and size limit, e.g. what shape of photo works best. */
+  hint?: string
 }
 
+/** Kinds that are always pictures: the current file is shown as a small preview. */
+const isImageKind = (kind: FileKind) => kind === 'logo' || kind === 'product_photo'
+
 /** Browse for a file, then Upload it. Shows the current file with View and Remove. */
-export default function FileUpload({ kind, value, onChange, onPendingChange, label }: Props) {
+export default function FileUpload({ kind, value, onChange, onPendingChange, label, hint }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
   const [selected, setSelected] = useState<File | null>(null)
@@ -29,6 +38,7 @@ export default function FileUpload({ kind, value, onChange, onPendingChange, lab
   // Original names of files uploaded in this session, keyed by URL.
   const [names, setNames] = useState<Record<string, string>>({})
   const accept = ACCEPT[kind]
+  const limit = UPLOAD_LIMITS[kind]
   const uploading = progress !== null
 
   useEffect(() => onPendingChange(selected !== null), [selected, onPendingChange])
@@ -41,8 +51,8 @@ export default function FileUpload({ kind, value, onChange, onPendingChange, lab
       setError(`Choose a ${accept.label} file.`)
       return
     }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setError(`That file is ${formatSize(file.size)}. The limit is ${formatSize(MAX_UPLOAD_BYTES)}.`)
+    if (file.size > limit) {
+      setError(`That file is ${formatSize(file.size)}. The limit is ${formatSize(limit)}.`)
       return
     }
     setSelected(file)
@@ -68,13 +78,20 @@ export default function FileUpload({ kind, value, onChange, onPendingChange, lab
     }
   }
 
-  const currentName = value ? (names[value] ?? (isUploadedUrl(value) ? `Uploaded ${isPdf(value) ? 'PDF' : 'image'}` : value)) : null
+  const currentName = !value
+    ? null
+    : (names[value] ??
+      (isUploadedUrl(value) ? `Uploaded ${isPdf(value) ? 'PDF' : 'image'}` : isImageKind(kind) ? `Current ${label.toLowerCase()}` : value))
 
   return (
     <div className="file-upload">
       {value && (
         <div className="file-card">
-          <span className="file-icon" aria-hidden="true">{isPdf(value) ? 'PDF' : 'IMG'}</span>
+          {isImageKind(kind) ? (
+            <img className="file-thumb" src={value} alt="" />
+          ) : (
+            <span className="file-icon" aria-hidden="true">{isPdf(value) ? 'PDF' : 'IMG'}</span>
+          )}
           <div className="file-main">
             <span className="file-name">{currentName}</span>
             <a href={value} target="_blank" rel="noreferrer" className="small">View file ↗</a>
@@ -118,7 +135,11 @@ export default function FileUpload({ kind, value, onChange, onPendingChange, lab
       )}
       {error && <span className="field-error" role="alert">{error}</span>}
       {selected && !uploading && !error && <span className="field-hint">Click Upload to attach this file.</span>}
-      {!selected && !error && <span className="field-hint">{accept.label}, up to {formatSize(MAX_UPLOAD_BYTES)}.</span>}
+      {!selected && !error && (
+        <span className="field-hint">
+          {accept.label}, up to {formatSize(limit)}.{hint ? ` ${hint}` : ''}
+        </span>
+      )}
     </div>
   )
 }

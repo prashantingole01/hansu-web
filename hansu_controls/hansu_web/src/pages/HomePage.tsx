@@ -1,11 +1,10 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import SiteFooter from '../components/SiteFooter'
 import SiteHeader from '../components/SiteHeader'
-import { company } from '../data/company'
+import { useSite } from '../data/site'
 import { HOME_TITLE, usePageTitle } from '../pageTitle'
 import './HomePage.css'
 
-const groups = company.productGroups
 const tabId = (i: number) => `product-tab-${i}`
 const panelId = (i: number) => `product-panel-${i}`
 
@@ -18,7 +17,11 @@ function caption(name: string, tab: string) {
 
 export default function HomePage() {
   usePageTitle(HOME_TITLE)
-  const [active, setActive] = useState(0)
+  const { site, error, retry } = useSite()
+  const groups = site?.productGroups ?? []
+  const [chosen, setActive] = useState(0)
+  // Stays valid if the admin removed tabs since the last visit.
+  const active = Math.min(chosen, Math.max(groups.length - 1, 0))
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   // Arrow keys, Home and End move between tabs (WAI-ARIA tabs pattern); Tab then moves into the open panel.
@@ -48,7 +51,7 @@ export default function HomePage() {
             <div className="product-tabs" role="tablist" aria-label="Product categories">
               {groups.map((group, i) => (
                 <button
-                  key={group.tab}
+                  key={group.id}
                   ref={(el) => {
                     tabRefs.current[i] = el
                   }}
@@ -62,7 +65,7 @@ export default function HomePage() {
                   onClick={() => setActive(i)}
                   onKeyDown={onTabKeyDown}
                 >
-                  {group.tab}
+                  {group.name}
                 </button>
               ))}
             </div>
@@ -70,23 +73,30 @@ export default function HomePage() {
 
           {/* Every panel stays in the page (closed ones are hidden), so search engines still see all products. */}
           <div className="site-container product-panels">
+            {error && !site && (
+              <div className="products-status" role="alert">
+                <p>We couldn't load the products just now.</p>
+                <button type="button" className="products-retry" onClick={retry}>Try again</button>
+              </div>
+            )}
+            {!error && !site && <p className="products-status" role="status">Loading products…</p>}
             {groups.map((group, i) => (
               <div
-                key={group.tab}
+                key={group.id}
                 id={panelId(i)}
                 role="tabpanel"
-                aria-label={group.title}
+                aria-labelledby={tabId(i)}
                 tabIndex={0}
                 hidden={i !== active}
                 className="product-panel"
               >
                 <ul className="product-grid">
-                  {group.products.map((product) => (
-                    <li key={product.name}>
+                  {group.photos.map((product) => (
+                    <li key={product.id}>
                       <figure className="product-card">
                         {/* Full name in the alt text, so Google Images and screen readers still get it. */}
-                        <img className="product-img" src={product.image} alt={product.name} width={240} height={240} loading="lazy" />
-                        <figcaption>{caption(product.name, group.tab)}</figcaption>
+                        <img className="product-img" src={product.imageUrl} alt={product.name} width={240} height={240} loading="lazy" />
+                        <figcaption>{caption(product.name, group.name)}</figcaption>
                       </figure>
                     </li>
                   ))}

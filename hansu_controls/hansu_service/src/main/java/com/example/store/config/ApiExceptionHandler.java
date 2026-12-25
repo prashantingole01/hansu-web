@@ -1,5 +1,6 @@
 package com.example.store.config;
 
+import com.example.store.files.FileTooLargeException;
 import com.example.store.files.InvalidFileException;
 import com.example.store.product.DuplicateProductException;
 import org.springframework.beans.factory.annotation.Value;
@@ -65,6 +66,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ex.getMessage());
 		body.setProperty("errors", Map.of("file", ex.getMessage()));
 		return body;
+	}
+
+	@ExceptionHandler(FileTooLargeException.class)
+	ResponseEntity<ProblemDetail> fileTooLarge(FileTooLargeException ex) {
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, ex.getMessage());
+		body.setProperty("errors", Map.of("file", ex.getMessage()));
+		return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(body);
 	}
 
 	@Override

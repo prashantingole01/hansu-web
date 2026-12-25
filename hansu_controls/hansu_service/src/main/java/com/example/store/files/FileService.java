@@ -4,6 +4,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.BufferedInputStream;
@@ -42,6 +44,9 @@ public class FileService {
 		if (file.isEmpty()) {
 			throw new InvalidFileException("The file is empty");
 		}
+		if (file.getSize() > kind.maxBytes()) {
+			throw new FileTooLargeException("The file is larger than " + kind.maxBytes() / (1024 * 1024) + " MB, the limit for a " + kind.label());
+		}
 		try (InputStream in = new BufferedInputStream(file.getInputStream())) {
 			in.mark(FileType.HEADER_BYTES);
 			byte[] header = in.readNBytes(FileType.HEADER_BYTES);
@@ -50,7 +55,7 @@ public class FileService {
 			FileType type = FileType.detect(header)
 					.filter(kind::accepts)
 					.orElseThrow(() -> new InvalidFileException(
-							"A " + kind.name().toLowerCase() + " must be " + describe(kind)));
+							"A " + kind.label() + " must be " + describe(kind)));
 
 			String key = kind.folder() + "/" + UUID.randomUUID() + "." + type.extension();
 			storage.store(key, in);
@@ -93,6 +98,27 @@ public class FileService {
 		} catch (IOException e) {
 			log.warn("Could not delete {}: {}", url, e.getMessage());
 		}
+	}
+
+	/**
+	 * Deletes a stored file once the current transaction commits, so a rolled-back change never loses its file.
+	 * Without a transaction it deletes right away. Anything that isn't a stored file (such as the site's own
+	 * /logo.png) is left alone.
+	 */
+	public void deleteAfterCommit(String url) {
+		if (!isManaged(url)) {
+			return;
+		}
+		if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+			deleteByUrl(url);
+			return;
+		}
+		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+			@Override
+			public void afterCommit() {
+				deleteByUrl(url);
+			}
+		});
 	}
 
 	private static String describe(FileKind kind) {

@@ -4,6 +4,7 @@ import { useApi } from './useApi'
 import CatalogPage from './pages/CatalogPage'
 import HomePage from './pages/HomePage'
 import CataloguesPage from './pages/CataloguesPage'
+import NotFoundPage from './pages/NotFoundPage'
 import AdminApp from './admin/AdminApp'
 import DatasheetPage from './pages/DatasheetPage'
 import DrawingPage from './pages/DrawingPage'
@@ -16,6 +17,7 @@ function App() {
   if (route.page === 'home') return <HomePage />
   if (route.page === 'catalogues') return <CataloguesPage />
   if (route.page === 'catalog') return <CatalogPage />
+  if (route.page === 'not-found') return <NotFoundPage />
   if (isAdminRoute(route)) return <AdminApp route={route} />
   return <ProductPage code={route.code} view={route.page} />
 }

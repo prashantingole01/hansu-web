@@ -748,8 +748,82 @@ textarea.input {
 .empty-catalogues p {
   margin: 0;
 }
-.catalogue-form {
+.catalogue-form,
+.company-form,
+.photo-form {
   max-width: 760px;
+}
+.password-form {
+  max-width: 520px;
+}
+.show-password {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+/* ---------- Admin: company details and product photos ---------- */
+
+.file-thumb {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+}
+.tab-section {
+  margin-bottom: 28px;
+}
+.tab-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.tab-section-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.tab-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tab-section-actions .order-btn + .order-btn {
+  margin-left: 0;
+}
+.tab-section-actions .order-btn {
+  font-size: 18px; /* ← and → draw smaller than ↑ and ↓ */
+}
+.tab-notice {
+  margin: 0 0 10px;
+}
+.tab-empty {
+  justify-content: flex-start;
+  margin: 0;
+  padding: 20px 24px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+.photo-admin-table .photo-cell {
+  width: 1%;
+}
+.photo-thumb {
+  display: block;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
 }
 .admin-nav a,
 .admin-nav button {

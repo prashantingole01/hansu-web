@@ -1,0 +1,233 @@
+package com.example.store.site;
+
+import com.example.store.config.InvalidFieldException;
+import com.example.store.files.FileKind;
+import com.example.store.files.FileService;
+import com.example.store.site.SiteDtos.AdminGroup;
+import com.example.store.site.SiteDtos.AdminPhoto;
+import com.example.store.site.SiteDtos.GroupRequest;
+import com.example.store.site.SiteDtos.PhotoRequest;
+import com.example.store.site.SiteDtos.PublicGroup;
+import com.example.store.site.SiteDtos.PublicPhoto;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/** The home page tabs and the product photos in them. */
+@Service
+@Transactional
+public class ProductPhotoService {
+
+	private final ProductGroupRepository groups;
+	private final ProductPhotoRepository photos;
+	private final FileService files;
+
+	public ProductPhotoService(ProductGroupRepository groups, ProductPhotoRepository photos, FileService files) {
+		this.groups = groups;
+		this.photos = photos;
+		this.files = files;
+	}
+
+	// ---------- Reading ----------
+
+	/** Tabs in page order with their photos; tabs without photos are left out, since the website hides them. */
+	@Transactional(readOnly = true)
+	public List<PublicGroup> publicGroups() {
+		Map<Long, List<ProductPhoto>> byGroup = photosByGroup();
+		return groups.findAllByOrderBySortOrderAscIdAsc().stream()
+				.filter(g -> byGroup.containsKey(g.getId()))
+				.map(g -> new PublicGroup(g.getId(), g.getName(), byGroup.get(g.getId()).stream().map(PublicPhoto::from).toList()))
+				.toList();
+	}
+
+	/** Every tab in page order, empty ones included, with its photos. */
+	@Transactional(readOnly = true)
+	public List<AdminGroup> list() {
+		Map<Long, List<ProductPhoto>> byGroup = photosByGroup();
+		return groups.findAllByOrderBySortOrderAscIdAsc().stream()
+				.map(g -> adminGroup(g, byGroup.getOrDefault(g.getId(), List.of())))
+				.toList();
+	}
+
+	@Transactional(readOnly = true)
+	public Optional<AdminGroup> getGroup(long id) {
+		return groups.findById(id).map(g -> adminGroup(g, photos.findByGroup_IdOrderBySortOrderAscIdAsc(id)));
+	}
+
+	@Transactional(readOnly = true)
+	public Optional<AdminPhoto> getPhoto(long id) {
+		return photos.findById(id).map(AdminPhoto::from);
+	}
+
+	// ---------- Tabs ----------
+
+	/** Adds a tab at the end. It stays hidden on the website until it has a product. */
+	public AdminGroup createGroup(GroupRequest req) {
+		String name = req.name().trim();
+		if (groups.existsByNameIgnoreCase(name)) {
+			throw duplicateName(name);
+		}
+		ProductGroup g = new ProductGroup(name, groups.findMaxSortOrder() + 1);
+		groups.saveAndFlush(g);
+		return adminGroup(g, List.of());
+	}
+
+	public Optional<AdminGroup> renameGroup(long id, GroupRequest req) {
+		Optional<ProductGroup> found = groups.findById(id);
+		if (found.isEmpty()) {
+			return Optional.empty();
+		}
+		String name = req.name().trim();
+		if (groups.existsByNameIgnoreCaseAndIdNot(name, id)) {
+			throw duplicateName(name);
+		}
+		ProductGroup g = found.get();
+		g.setName(name);
+		groups.flush();
+		return Optional.of(adminGroup(g, photos.findByGroup_IdOrderBySortOrderAscIdAsc(id)));
+	}
+
+	/** Deletes an empty tab. False when there is no such tab; 409 when it still has products. */
+	public boolean deleteGroup(long id) {
+		Optional<ProductGroup> found = groups.findById(id);
+		if (found.isEmpty()) {
+			return false;
+		}
+		long count = photos.countByGroup_Id(id);
+		if (count > 0) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "The tab \"" + found.get().getName() + "\" still has "
+					+ count + (count == 1 ? " product" : " products") + ". Move them to another tab or delete them first.");
+		}
+		groups.delete(found.get());
+		groups.flush();
+		return true;
+	}
+
+	/** Puts the tabs in the given order. ids must list every tab once, or nothing changes and the answer is 409. */
+	public List<AdminGroup> reorderGroups(List<Long> ids) {
+		List<ProductGroup> all = groups.findAllByOrderBySortOrderAscIdAsc();
+		Map<Long, ProductGroup> byId = all.stream().collect(Collectors.toMap(ProductGroup::getId, Function.identity()));
+		requireSameIds(ids, byId.keySet(), "The list of tabs has changed");
+		for (int i = 0; i < ids.size(); i++) {
+			byId.get(ids.get(i)).setSortOrder(i + 1);
+		}
+		groups.flush();
+		return list();
+	}
+
+	// ---------- Photos ----------
+
+	/** Adds a product at the end of its tab. */
+	public AdminPhoto createPhoto(PhotoRequest req) {
+		ProductGroup group = requireGroup(req.groupId());
+		requireUploadedPhoto(req.imageUrl());
+		ProductPhoto p = new ProductPhoto(group, req.name().trim(), req.imageUrl(), photos.findMaxSortOrder(group.getId()) + 1);
+		photos.saveAndFlush(p);
+		return AdminPhoto.from(p);
+	}
+
+	/** Changes the name, photo and/or tab. Empty when there is no such product. */
+	public Optional<AdminPhoto> updatePhoto(long id, PhotoRequest req) {
+		Optional<ProductPhoto> found = photos.findById(id);
+		if (found.isEmpty()) {
+			return Optional.empty();
+		}
+		ProductPhoto p = found.get();
+		String oldUrl = p.getImageUrl();
+		boolean newPhoto = !oldUrl.equals(req.imageUrl());
+		if (newPhoto) {
+			requireUploadedPhoto(req.imageUrl());
+		}
+		if (!p.getGroup().getId().equals(req.groupId())) {
+			ProductGroup group = requireGroup(req.groupId());
+			p.setSortOrder(photos.findMaxSortOrder(group.getId()) + 1);
+			p.setGroup(group);
+		}
+		p.setName(req.name().trim());
+		p.setImageUrl(req.imageUrl());
+		photos.flush();
+		if (newPhoto) {
+			deletePhotoFileIfUnused(oldUrl);
+		}
+		return Optional.of(AdminPhoto.from(p));
+	}
+
+	/** Removes the product and its uploaded photo. False when there is no such product. */
+	public boolean deletePhoto(long id) {
+		Optional<ProductPhoto> found = photos.findById(id);
+		if (found.isEmpty()) {
+			return false;
+		}
+		photos.delete(found.get());
+		photos.flush();
+		deletePhotoFileIfUnused(found.get().getImageUrl());
+		return true;
+	}
+
+	/** Puts one tab's products in the given order. ids must list every product in the tab once, or the answer is 409. */
+	public Optional<List<AdminPhoto>> reorderPhotos(long groupId, List<Long> ids) {
+		if (!groups.existsById(groupId)) {
+			return Optional.empty();
+		}
+		List<ProductPhoto> inGroup = photos.findByGroup_IdOrderBySortOrderAscIdAsc(groupId);
+		Map<Long, ProductPhoto> byId = inGroup.stream().collect(Collectors.toMap(ProductPhoto::getId, Function.identity()));
+		requireSameIds(ids, byId.keySet(), "The products in this tab have changed");
+		for (int i = 0; i < ids.size(); i++) {
+			byId.get(ids.get(i)).setSortOrder(i + 1);
+		}
+		photos.flush();
+		return Optional.of(ids.stream().map(byId::get).map(AdminPhoto::from).toList());
+	}
+
+	// ---------- Helpers ----------
+
+	private Map<Long, List<ProductPhoto>> photosByGroup() {
+		// groupingBy keeps the repository's order within each tab.
+		return photos.findAllByOrderBySortOrderAscIdAsc().stream()
+				.collect(Collectors.groupingBy(p -> p.getGroup().getId()));
+	}
+
+	private static AdminGroup adminGroup(ProductGroup g, List<ProductPhoto> inGroup) {
+		return new AdminGroup(g.getId(), g.getName(), inGroup.stream().map(AdminPhoto::from).toList());
+	}
+
+	private ProductGroup requireGroup(Long id) {
+		return groups.findById(id)
+				.orElseThrow(() -> new InvalidFieldException("groupId", "That tab no longer exists. Reload the page and choose another."));
+	}
+
+	private void requireUploadedPhoto(String url) {
+		if (files.findByUrl(FileKind.PRODUCT_PHOTO, url).isEmpty()) {
+			throw new InvalidFieldException("imageUrl", "The uploaded photo wasn't found. Upload it again.");
+		}
+	}
+
+	/** Deletes an uploaded photo once the change is saved, unless another product still shows it. */
+	private void deletePhotoFileIfUnused(String url) {
+		if (!photos.existsByImageUrl(url)) {
+			files.deleteAfterCommit(url);
+		}
+	}
+
+	/** whatChanged: the start of the 409 message, e.g. "The list of tabs has changed". */
+	private static void requireSameIds(List<Long> ids, Set<Long> current, String whatChanged) {
+		Set<Long> given = new HashSet<>(ids);
+		if (given.size() != ids.size() || !given.equals(current)) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT,
+					whatChanged + " since this page was loaded. Reload the page and try again.");
+		}
+	}
+
+	private static InvalidFieldException duplicateName(String name) {
+		return new InvalidFieldException("name", "There is already a tab called \"" + name + "\".");
+	}
+}
