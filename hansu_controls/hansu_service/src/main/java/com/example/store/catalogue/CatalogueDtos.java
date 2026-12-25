@@ -1,10 +1,12 @@
 package com.example.store.catalogue;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /** Request and response shapes of the public and admin catalogue APIs. */
 public final class CatalogueDtos {
@@ -41,6 +43,10 @@ public final class CatalogueDtos {
 	public record CatalogueRequest(
 			@NotBlank @Size(max = 200) String title,
 			@NotBlank @Pattern(regexp = CATALOGUE_FILE, message = "must be a PDF uploaded as a catalogue") String fileUrl) {
+	}
+
+	/** Body of PUT /api/admin/catalogues/order: the id of every catalogue, in the new page order. */
+	public record OrderRequest(@NotNull List<@NotNull Long> ids) {
 	}
 
 	static String publicFileUrl(Catalogue c) {

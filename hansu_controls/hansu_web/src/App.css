@@ -727,6 +727,18 @@ textarea.input {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.catalogue-admin-table .order-cell {
+  width: 1%;
+  white-space: nowrap;
+}
+.order-btn {
+  min-width: 34px;
+  justify-content: center;
+  font-size: 15px;
+}
+.order-btn + .order-btn {
+  margin-left: 6px;
+}
 .btn-ghost.btn-danger:hover {
   color: #b91c1c;
 }
@@ -785,6 +797,12 @@ textarea.input {
   gap: 6px;
   flex-wrap: wrap;
 }
+.tab-section-actions .order-btn + .order-btn {
+  margin-left: 0;
+}
+.tab-section-actions .order-btn {
+  font-size: 18px; /* ← and → draw smaller than ↑ and ↓ */
+}
 .tab-notice {
   margin: 0 0 10px;
 }
@@ -815,6 +833,10 @@ textarea.input {
 @media (max-width: 760px) {
   .catalogue-admin-table td.position {
     display: none;
+  }
+  .catalogue-admin-table td.order-cell {
+    display: inline-block;
+    width: auto;
   }
   /* Phones: the menu goes on its own line under the brand. */
   .admin-bar-inner {

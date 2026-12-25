@@ -1,23 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { paths } from '../router'
 import { useApi } from '../useApi'
 import { ApiError } from '../data/http'
 import { formatSize } from '../data/catalogues'
 import { LoadError, Loading } from '../components/Status'
-import { deleteCatalogue, listCatalogues, type AdminCatalogue } from './api'
+import { deleteCatalogue, listCatalogues, reorderCatalogues, type AdminCatalogue } from './api'
 import { clearFlash, peekFlash } from './flash'
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-/** Admin home: every catalogue in website order, with Edit, View and Delete. */
+/** Admin home: every catalogue in website order, with up/down, Edit and Delete. */
 export default function CatalogueListPage() {
   const { data, error, retry } = useApi('admin-catalogues', listCatalogues)
-  // The list after this page's own deletions; null until the first one.
+  // The list after this page's own changes (reorder, delete); null until the first one.
   const [local, setLocal] = useState<AdminCatalogue[] | null>(null)
   const rows = local ?? data
   const [busy, setBusy] = useState(false)
   const [alert, setAlert] = useState<string | null>(null)
   const [flash, setFlash] = useState(peekFlash)
+  const [announcement, setAnnouncement] = useState('')
+  const arrows = useRef(new Map<string, HTMLButtonElement>())
+  const focusAfterRender = useRef<string | null>(null)
 
   useEffect(() => clearFlash(), [])
   useEffect(() => {
@@ -25,6 +28,39 @@ export default function CatalogueListPage() {
     const t = setTimeout(() => setFlash(null), 4000)
     return () => clearTimeout(t)
   }, [flash])
+  // Moving a row re-renders the table; put focus back on the moved row's arrow.
+  useEffect(() => {
+    if (!focusAfterRender.current) return
+    arrows.current.get(focusAfterRender.current)?.focus()
+    focusAfterRender.current = null
+  })
+
+  async function move(index: number, delta: -1 | 1) {
+    if (!rows || busy) return
+    const before = rows
+    const next = [...rows]
+    const [item] = next.splice(index, 1)
+    const to = index + delta
+    next.splice(to, 0, item)
+
+    // Keep the same arrow focused, or the other one once the row reaches the top or bottom.
+    const atEdge = (delta === -1 && to === 0) || (delta === 1 && to === next.length - 1)
+    focusAfterRender.current = `${item.id}:${atEdge ? (delta === -1 ? 'down' : 'up') : delta === -1 ? 'up' : 'down'}`
+    setLocal(next)
+    setBusy(true)
+    setAlert(null)
+    setFlash(null)
+    try {
+      setLocal(await reorderCatalogues(next.map((c) => c.id)))
+      setAnnouncement(`Moved ${item.title} to position ${to + 1} of ${next.length}.`)
+    } catch (e) {
+      setLocal(before)
+      setAlert(`Couldn't change the order. ${errorText(e)}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function remove(c: AdminCatalogue) {
     if (!rows || busy) return
     if (!window.confirm(`Delete "${c.title}"?\n\nIt will be removed from the website and its PDF deleted. This can't be undone.`)) return
@@ -69,6 +105,7 @@ export default function CatalogueListPage() {
           <button type="button" className="link-btn" onClick={reload}>Reload the list</button>
         </p>
       )}
+      <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
 
       {error && !rows ? (
         <LoadError error={error} onRetry={retry} />
@@ -86,6 +123,7 @@ export default function CatalogueListPage() {
               <tr>
                 <th className="position">#</th>
                 <th>Catalogue</th>
+                <th>Order</th>
                 <th className="center">Actions</th>
               </tr>
             </thead>
@@ -96,6 +134,28 @@ export default function CatalogueListPage() {
                   <td data-label="Catalogue">
                     <strong className="name">{c.title}</strong>
                     <span className="desc">PDF · {formatSize(c.sizeBytes)}</span>
+                  </td>
+                  <td data-label="Order" className="order-cell">
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm order-btn"
+                      ref={(el) => { if (el) arrows.current.set(`${c.id}:up`, el); else arrows.current.delete(`${c.id}:up`) }}
+                      onClick={() => move(i, -1)}
+                      disabled={i === 0}
+                      aria-label={`Move ${c.title} up`}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm order-btn"
+                      ref={(el) => { if (el) arrows.current.set(`${c.id}:down`, el); else arrows.current.delete(`${c.id}:down`) }}
+                      onClick={() => move(i, 1)}
+                      disabled={i === rows.length - 1}
+                      aria-label={`Move ${c.title} down`}
+                    >
+                      ↓
+                    </button>
                   </td>
                   <td data-label="Actions" className="center actions">
                     <a className="btn btn-outline btn-sm" href={paths.adminCatalogueEdit(c.id)} aria-label={`Edit ${c.title}`}>Edit</a>

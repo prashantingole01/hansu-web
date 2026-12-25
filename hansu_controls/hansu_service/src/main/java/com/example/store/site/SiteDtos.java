@@ -103,4 +103,8 @@ public final class SiteDtos {
 			@NotBlank @Size(max = 200) @Pattern(regexp = ONE_LINE, message = ONE_LINE_MESSAGE) String name,
 			@NotBlank @Size(max = 500) String imageUrl) {
 	}
+
+	/** Body of the order endpoints: every id once, in the new page order. */
+	public record OrderRequest(@NotNull List<@NotNull Long> ids) {
+	}
 }

@@ -15,9 +15,11 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionSynchronizationUtils;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -159,5 +161,28 @@ class CatalogueServiceTest {
 		commit();
 
 		assertThat(exists(url)).isTrue();
+	}
+
+	@Test
+	void reorderNumbersInTheGivenOrder() {
+		Catalogue a = catalogue(1, "a", 1), b = catalogue(2, "b", 2), c = catalogue(3, "c", 3);
+		given(repo.findAllByOrderBySortOrderAscIdAsc()).willReturn(List.of(a, b, c));
+
+		List<AdminCatalogue> result = service.reorder(List.of(3L, 1L, 2L));
+
+		assertThat(result).extracting(AdminCatalogue::id).containsExactly(3L, 1L, 2L);
+		assertThat(List.of(c.getSortOrder(), a.getSortOrder(), b.getSortOrder())).containsExactly(1, 2, 3);
+	}
+
+	@Test
+	void reorderRefusesAListThatDoesNotMatch() {
+		Catalogue a = catalogue(1, "a", 1), b = catalogue(2, "b", 2);
+		given(repo.findAllByOrderBySortOrderAscIdAsc()).willReturn(List.of(a, b));
+
+		for (List<Long> ids : List.of(List.of(2L), List.of(2L, 1L, 3L), List.of(2L, 2L), List.of(1L, 3L))) {
+			assertThatThrownBy(() -> service.reorder(ids))
+					.isInstanceOfSatisfying(ResponseStatusException.class, e -> assertThat(e.getStatusCode().value()).isEqualTo(409));
+		}
+		assertThat(List.of(a.getSortOrder(), b.getSortOrder())).containsExactly(1, 2);
 	}
 }
