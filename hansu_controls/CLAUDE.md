@@ -26,7 +26,9 @@ Build only what this scope lists. Anything else is a change request, built on `u
   - Moving products between tabs (decided 2026-12-25): the Tab dropdown on the Edit product form, and
     `PUT /api/admin/product-photos/{id}` accepting a new `groupId` (the product goes to the end of that tab):
     revert of bf9b9c5. On `main` the Edit form shows the tab as text and the API answers 400 to a different
-    `groupId`; the Add product form still has the Tab dropdown.
+    `groupId`; the Add product form still has the Tab dropdown. On `unpaid-extras` a move into a full tab
+    (30 products) is refused too: 75f575d for the API, and the merge ec7b53d marks full tabs "(full)" in the Edit
+    form's dropdown. Bring both along when moving goes to `main`.
 - Paid work goes on `main`. Afterwards, merge `main` into `unpaid-extras` to keep it current.
 - Unpaid work (a change request, or About Us before it's paid) goes on `unpaid-extras` or a branch from it.
 - Never merge `unpaid-extras` into `main` until the client pays. Then merge or cherry-pick just the paid feature.
