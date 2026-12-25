@@ -43,6 +43,10 @@ Home page, editable from admin (decided 2026-12-24):
 - Product photos are tabs with products (name + photo), also from `/api/site`. Admin screen `/admin/photos`: add,
   rename and delete tabs; add, edit (name and photo) and delete products. A product stays in the tab it was added to.
   New tabs and products go at the end (reordering and moving between tabs are on `unpaid-extras`). A tab can only be deleted once it is empty; empty tabs are hidden on the website.
+- A tab holds at most 30 products (decided 2026-12-25, given free on `main`): `MAX_PHOTOS_PER_TAB` in
+  `ProductPhotoService`, sent to admin as each tab's `maxPhotos`. The API refuses the 31st with a 400 on `groupId`;
+  on `/admin/photos` a full tab's "+ Add product" is greyed out with the note "This tab is full", and the Add product
+  form marks full tabs "(full)" in its Tab dropdown so they can't be picked. Editing a product in a full tab still works.
 - Backend: `site/` package, tables `company_details` (one row), `product_groups`, `product_photos`
   (`V5__home_page.sql`, seeded with the old static data). Seeded logo and photos point at the frontend's own files
   (`/logo.png`, `/products/...`) until the admin uploads replacements.
@@ -78,7 +82,7 @@ Still to do:
   products that only have dimension drawings (WP Start Stop PB Station, FRP PB Station with Ammeter), and the
   official ISO badge files (replaced in `public/badges/`, not through admin).
 - Go-live: the Mumbai server, HTTPS on their domain, daily backups, uptime monitoring, Google Search Console.
-- Deliverables: admin guide (PDF), recorded one-hour training, hosting and domain in the client's name.
+- Deliverables: admin guide (PDF, mention the 30-products-per-tab limit), recorded one-hour training, hosting and domain in the client's name.
 - Don't start About Us or its admin screens (not paid).
 
 ### Phase 1 scope in full
@@ -97,7 +101,8 @@ with HTTPS on the client's existing domain, daily backups, uptime monitoring,
 clean page addresses and page titles, and Google Search Console.
 
 Built beyond the quote's wording and kept in the paid scope (decided 2026-12-25): product tab management (add,
-rename, delete tabs; add, delete products) and the footer's registration numbers, ISO badges and map link.
+rename, delete tabs; add, delete products), the footer's registration numbers, ISO badges and map link, and the
+30-products-per-tab limit.
 Reordering and moving products between tabs were moved to `unpaid-extras` the same day.
 
 Not in Phase 1: About Us, product filters, datasheet and drawing pages, offline downloads, enquiry forms, email
