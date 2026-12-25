@@ -96,7 +96,7 @@ public final class SiteDtos {
 	/**
 	 * Body of POST /api/admin/product-photos and PUT /api/admin/product-photos/{id}. Upload the photo to
 	 * POST /api/admin/files (kind=product_photo) first and send the URL it returns; send the current imageUrl to
-	 * keep the photo. A product moved to another tab goes to the end of that tab.
+	 * keep the photo. On update, groupId must be the product's current tab.
 	 */
 	public record PhotoRequest(
 			@NotNull Long groupId,
