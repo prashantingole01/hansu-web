@@ -7,10 +7,12 @@ import com.example.store.config.InvalidFieldException;
 import com.example.store.files.FileKind;
 import com.example.store.files.FileService;
 import com.example.store.files.FileService.Download;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -20,6 +22,9 @@ import java.util.Optional;
 @Service
 @Transactional
 public class CatalogueService {
+
+	/** The most catalogues the list can hold. Adding one more is refused; delete one first. */
+	public static final int MAX_CATALOGUES = 30;
 
 	private final CatalogueRepository catalogues;
 	private final FileService files;
@@ -54,8 +59,12 @@ public class CatalogueService {
 		return catalogues.findById(id).map(AdminCatalogue::from);
 	}
 
-	/** Adds the catalogue at the end of the list. */
+	/** Adds the catalogue at the end of the list; 409 when the list already has {@link #MAX_CATALOGUES}. */
 	public AdminCatalogue create(CatalogueRequest req) {
+		if (catalogues.count() >= MAX_CATALOGUES) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT,
+					"There are already " + MAX_CATALOGUES + " catalogues, the most the list can hold. Delete one first.");
+		}
 		Catalogue c = new Catalogue(req.title().trim(), req.fileUrl(), sizeOf(req.fileUrl()), catalogues.findMaxSortOrder() + 1);
 		catalogues.saveAndFlush(c);
 		return AdminCatalogue.from(c);

@@ -1,6 +1,7 @@
 package com.example.store.catalogue;
 
 import com.example.store.catalogue.CatalogueDtos.AdminCatalogue;
+import com.example.store.catalogue.CatalogueDtos.AdminCatalogueList;
 import com.example.store.catalogue.CatalogueDtos.CatalogueRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -9,8 +10,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
-
-import java.util.List;
 
 /**
  * Admin-only catalogue management (ROLE_ADMIN, see SecurityConfig).
@@ -26,10 +25,10 @@ public class AdminCatalogueController {
 		this.service = service;
 	}
 
-	/** Every catalogue in page order. */
+	/** Every catalogue in page order, and the most the list can hold (adding more is refused with 409). */
 	@GetMapping
-	public List<AdminCatalogue> list() {
-		return service.list();
+	public AdminCatalogueList list() {
+		return new AdminCatalogueList(service.list(), CatalogueService.MAX_CATALOGUES);
 	}
 
 	@GetMapping("/{id}")

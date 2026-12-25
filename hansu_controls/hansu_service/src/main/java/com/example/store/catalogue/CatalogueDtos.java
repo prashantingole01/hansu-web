@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /** Request and response shapes of the public and admin catalogue APIs. */
 public final class CatalogueDtos {
@@ -32,6 +33,10 @@ public final class CatalogueDtos {
 		static AdminCatalogue from(Catalogue c) {
 			return new AdminCatalogue(c.getId(), c.getTitle(), c.getFileUrl(), publicFileUrl(c), c.getFileSize(), c.getCreatedAt());
 		}
+	}
+
+	/** GET /api/admin/catalogues: every catalogue in page order, and the most the list can hold. */
+	public record AdminCatalogueList(List<AdminCatalogue> catalogues, int maxCatalogues) {
 	}
 
 	/**
