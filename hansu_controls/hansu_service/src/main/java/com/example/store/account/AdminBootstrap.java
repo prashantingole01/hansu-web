@@ -11,8 +11,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Creates the admin user on the first start, from app.admin.username / app.admin.password (ADMIN_USERNAME /
- * ADMIN_PASSWORD). Once an admin user exists these settings are ignored: the password is changed from the admin
- * panel. To reset a forgotten password, delete the row from admin_users and restart with a new ADMIN_PASSWORD.
+ * ADMIN_PASSWORD), and refuses to start if the password breaks {@link PasswordRules} (dev switches the check off with
+ * app.admin.check-password-strength=false). Once an admin user exists these settings are ignored: the password is
+ * changed from the admin panel. To reset a forgotten password, delete the row from admin_users and restart with a new
+ * ADMIN_PASSWORD.
  */
 @Component
 public class AdminBootstrap implements ApplicationRunner {
@@ -23,14 +25,17 @@ public class AdminBootstrap implements ApplicationRunner {
 	private final PasswordEncoder encoder;
 	private final String username;
 	private final String password;
+	private final boolean checkStrength;
 
 	public AdminBootstrap(AdminUserRepository users, PasswordEncoder encoder,
 			@Value("${app.admin.username:admin}") String username,
-			@Value("${app.admin.password:}") String password) {
+			@Value("${app.admin.password:}") String password,
+			@Value("${app.admin.check-password-strength:true}") boolean checkStrength) {
 		this.users = users;
 		this.encoder = encoder;
 		this.username = username;
 		this.password = password;
+		this.checkStrength = checkStrength;
 	}
 
 	@Override
@@ -43,12 +48,17 @@ public class AdminBootstrap implements ApplicationRunner {
 			throw new IllegalStateException("There is no admin user yet. Set ADMIN_PASSWORD (and optionally ADMIN_USERNAME) "
 					+ "for the first start; the app creates the admin user from it.");
 		}
-		// An already encoded value ({bcrypt}$2a$...) is stored as it is.
-		String hash = password.startsWith("{") ? password : encoder.encode(password);
-		users.saveAndFlush(new AdminUser(username, hash));
-		log.info("Created the admin user '{}' from ADMIN_PASSWORD. From now on, change the password in the admin panel.", username);
-		if (!password.startsWith("{") && password.length() < AccountDtos.MIN_PASSWORD_LENGTH) {
-			log.warn("The admin password is shorter than {} characters. Change it in the admin panel.", AccountDtos.MIN_PASSWORD_LENGTH);
+		// An already encoded value ({bcrypt}$2a$...) is stored as it is; its strength can't be checked.
+		boolean encoded = password.startsWith("{");
+		if (encoded) {
+			log.info("ADMIN_PASSWORD is already encoded, so its strength can't be checked.");
+		} else if (checkStrength) {
+			PasswordRules.problem(password, username).ifPresent(problem -> {
+				throw new IllegalStateException("ADMIN_PASSWORD is too weak: " + problem + ". Set a stronger one ("
+						+ PasswordRules.SUMMARY + ") and start again.");
+			});
 		}
+		users.saveAndFlush(new AdminUser(username, encoded ? password : encoder.encode(password)));
+		log.info("Created the admin user '{}' from ADMIN_PASSWORD. From now on, change the password in the admin panel.", username);
 	}
 }

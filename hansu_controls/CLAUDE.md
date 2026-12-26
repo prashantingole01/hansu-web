@@ -69,7 +69,18 @@ Admin sign-in (decided 2026-12-24):
   On a start with an empty table, the app creates it from `ADMIN_USERNAME` (default `admin`) and `ADMIN_PASSWORD`
   (`admin-dev` in dev), and refuses to start if `ADMIN_PASSWORD` is empty. Once the user exists, both are ignored.
 - On `main` there is no change-password screen. To change or reset the password: delete the `admin_users` row and
-  restart with a new `ADMIN_PASSWORD`. A first password under 12 characters gets a warning in the log.
+  restart with a new `ADMIN_PASSWORD`.
+- Strong password rule (decided 2026-12-26, part of "secure sign-in"): on that first start the app refuses to start
+  if `ADMIN_PASSWORD` breaks `account/PasswordRules`: 12 to 64 characters (at most 72 bytes), without the username or
+  the company name "hansu", and not in `common-passwords.txt` (46,145 passwords of 12+ characters from SecLists' 1
+  million list, MIT, licence in the file's header). A ready-made `{bcrypt}...` value can't be checked and is let
+  through. Dev switches the check off (`app.admin.check-password-strength=false`), since `admin-dev` is too short.
+- Lockout (decided 2026-12-26): 5 wrong passwords from one address within 15 minutes block that address from admin
+  for 15 minutes (`config/SignInLockout`, counts in memory, a restart clears them). Blocked requests get 429 with
+  Retry-After and "Too many wrong passwords. Try again in N minutes." before the password is checked; a right password
+  clears the count; requests without a password (the website) are never blocked; each block is logged as a warning.
+  `server.forward-headers-strategy=native` makes the app count the visitor's own address behind an HTTPS web server
+  (Caddy or nginx) at go-live; without it everyone would share one address and one bot would block the real admin.
 - On `unpaid-extras`, the change-password screen at `/admin/password` (linked in the admin menu) asks for the
   current password; the new one must be 12 to 64 characters, differ from the current one and not contain the username.
 - No "forgot password" (decided).
@@ -88,7 +99,7 @@ Still to do:
   products that only have dimension drawings (WP Start Stop PB Station, FRP PB Station with Ammeter), and the
   official ISO badge files (replaced in `public/badges/`, not through admin).
 - Go-live: the Mumbai server, HTTPS on their domain, daily backups, uptime monitoring, Google Search Console.
-- Deliverables: admin guide (PDF, mention the limits: 30 products per tab, 30 catalogues), recorded one-hour training, hosting and domain in the client's name.
+- Deliverables: admin guide (PDF, mention the limits: 30 products per tab, 30 catalogues; the password rule; the 15-minute block after 5 wrong passwords), recorded one-hour training, hosting and domain in the client's name.
 - Don't start About Us or its admin screens (not paid).
 
 ### Phase 1 scope in full
@@ -126,10 +137,11 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
     (serves the PDF under its title); admin CRUD under `/api/admin/catalogues`
   - `files/`: file upload and storage (`FileStorage` interface, `LocalFileStorage` implementation). Each `FileKind`
     has its own folder, types and size limit: catalogue PDFs 20 MB, logo 2 MB, product photos 5 MB (PNG, JPEG, WebP).
-  - `account/`: the admin user (`admin_users`) and first-start creation (`AdminBootstrap`). On `unpaid-extras` also
+  - `account/`: the admin user (`admin_users`), first-start creation (`AdminBootstrap`) and the strong-password rule
+    (`PasswordRules`, with `resources/com/example/store/account/common-passwords.txt`). On `unpaid-extras` also
     `GET /api/admin/account` and `PUT /api/admin/account/password`
-  - `config/`: security (HTTP Basic on `/api/admin/**`, users from `account/`), API error handling, serving the
-    built website (`WebsiteConfig`)
+  - `config/`: security (HTTP Basic on `/api/admin/**`, users from `account/`, the wrong-password lockout in
+    `SignInLockout` and `SignInLockoutFilter`), API error handling, serving the built website (`WebsiteConfig`)
   - On `unpaid-extras` only: `product/` (the product catalogue API) and the datasheet and drawing upload kinds
   - `db/migration/V1`–`V3` create the product tables. They stay on `main` too (Flyway's history can't lose them),
     unused there.
@@ -182,3 +194,6 @@ Frontend (from `hansu_web/`):
   tag keeps it out of Google; Search Console may list such addresses as "soft 404".
 - `@WebMvcTest` classes `@Import(TestAdminUser.class)` (admin / `test-pass`), because security now reads users from
   the database.
+- Test classes with the same setup share one Spring context, and so one `SignInLockout`: a test that sends wrong
+  passwords should use its own remote address (`SignInLockoutWebTest` does), or 5 of them block 127.0.0.1 for the rest.
+- Locally, 5 wrong passwords on the admin sign-in block you for 15 minutes too; restarting the backend clears it.

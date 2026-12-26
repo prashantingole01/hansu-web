@@ -68,7 +68,7 @@ class AdminAccountServiceTest {
 	void firstStartCreatesTheAdminFromTheSettings() {
 		given(users.count()).willReturn(0L);
 
-		new AdminBootstrap(users, encoder, "hansu", "first password!").run(null);
+		new AdminBootstrap(users, encoder, "hansu", "first password!", true).run(null);
 
 		ArgumentCaptor<AdminUser> saved = ArgumentCaptor.forClass(AdminUser.class);
 		verify(users).saveAndFlush(saved.capture());
@@ -81,7 +81,7 @@ class AdminAccountServiceTest {
 		given(users.count()).willReturn(0L);
 		String hash = encoder.encode("from a hash");
 
-		new AdminBootstrap(users, encoder, "admin", hash).run(null);
+		new AdminBootstrap(users, encoder, "admin", hash, true).run(null);
 
 		ArgumentCaptor<AdminUser> saved = ArgumentCaptor.forClass(AdminUser.class);
 		verify(users).saveAndFlush(saved.capture());
@@ -92,8 +92,8 @@ class AdminAccountServiceTest {
 	void laterStartsIgnoreTheSettings() {
 		given(users.count()).willReturn(1L);
 
-		new AdminBootstrap(users, encoder, "admin", "some other password").run(null);
-		new AdminBootstrap(users, encoder, "admin", "").run(null);
+		new AdminBootstrap(users, encoder, "admin", "some other password", true).run(null);
+		new AdminBootstrap(users, encoder, "admin", "", true).run(null);
 
 		verify(users, never()).saveAndFlush(any());
 	}
@@ -102,7 +102,7 @@ class AdminAccountServiceTest {
 	void firstStartWithoutAPasswordStopsTheApp() {
 		given(users.count()).willReturn(0L);
 
-		assertThatThrownBy(() -> new AdminBootstrap(users, encoder, "admin", " ").run(null))
+		assertThatThrownBy(() -> new AdminBootstrap(users, encoder, "admin", " ", true).run(null))
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("ADMIN_PASSWORD");
 	}
