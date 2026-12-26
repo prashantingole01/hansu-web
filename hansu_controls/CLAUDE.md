@@ -82,7 +82,8 @@ Admin sign-in (decided 2026-12-24):
   `server.forward-headers-strategy=native` makes the app count the visitor's own address behind an HTTPS web server
   (Caddy or nginx) at go-live; without it everyone would share one address and one bot would block the real admin.
 - On `unpaid-extras`, the change-password screen at `/admin/password` (linked in the admin menu) asks for the
-  current password; the new one must be 12 to 64 characters, differ from the current one and not contain the username.
+  current password; the new one must differ from the current one and meet the same `PasswordRules` as the first
+  password (f666282 on `unpaid-extras`; bring it along when the screen goes to `main`).
 - No "forgot password" (decided).
 
 Clean page addresses:
