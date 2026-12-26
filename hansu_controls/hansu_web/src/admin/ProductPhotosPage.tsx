@@ -31,7 +31,8 @@ export default function ProductPhotosPage() {
   const { data, error, retry } = useApi('admin-product-groups', listGroups)
   // The list after this page's own changes (reorder, delete); null until the first one.
   const [local, setLocal] = useState<AdminGroup[] | null>(null)
-  const groups = local ?? data
+  const groups = local ?? data?.groups
+  const tabsFull = groups !== undefined && data !== undefined && groups.length >= data.maxTabs
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   const noticeRef = useRef<HTMLParagraphElement>(null)
@@ -179,9 +180,14 @@ export default function ProductPhotosPage() {
             The tabs and products under "Our Products" on the home page, in this order. A tab with no products is hidden on the website.
           </p>
         </div>
-        <a className="btn" href={paths.adminTabNew()}>+ Add tab</a>
+        {tabsFull ? (
+          <button type="button" className="btn" disabled aria-describedby="tabs-full">+ Add tab</button>
+        ) : (
+          <a className="btn" href={paths.adminTabNew()}>+ Add tab</a>
+        )}
       </header>
 
+      {tabsFull && <p id="tabs-full" className="form-note">The home page has {data.maxTabs} tabs, the most it can hold.</p>}
       {flash && <p className="form-flash" role="status">{flash}</p>}
       <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
 

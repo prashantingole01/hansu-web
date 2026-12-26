@@ -30,6 +30,9 @@ public class ProductPhotoService {
 	/** The most products one tab can hold. Adding one more is refused; delete one first, or add a new tab. */
 	public static final int MAX_PHOTOS_PER_TAB = 30;
 
+	/** The most tabs the home page can hold; with this many the tab row stays tidy. Adding one more is refused. */
+	public static final int MAX_TABS = 10;
+
 	private final ProductGroupRepository groups;
 	private final ProductPhotoRepository photos;
 	private final FileService files;
@@ -73,8 +76,12 @@ public class ProductPhotoService {
 
 	// ---------- Tabs ----------
 
-	/** Adds a tab at the end. It stays hidden on the website until it has a product. */
+	/** Adds a tab at the end; 409 when there are already {@link #MAX_TABS}. It stays hidden on the website until it has a product. */
 	public AdminGroup createGroup(GroupRequest req) {
+		if (groups.count() >= MAX_TABS) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT,
+					"There are already " + MAX_TABS + " tabs, the most the home page can hold. Delete one first.");
+		}
 		String name = req.name().trim();
 		if (groups.existsByNameIgnoreCase(name)) {
 			throw duplicateName(name);

@@ -1,6 +1,7 @@
 package com.example.store.site;
 
 import com.example.store.site.SiteDtos.AdminGroup;
+import com.example.store.site.SiteDtos.AdminGroupList;
 import com.example.store.site.SiteDtos.AdminPhoto;
 import com.example.store.site.SiteDtos.GroupRequest;
 import com.example.store.site.SiteDtos.OrderRequest;
@@ -31,10 +32,10 @@ public class AdminProductPhotoController {
 
 	// ---------- Tabs ----------
 
-	/** Every tab in page order with its products, empty tabs included. */
+	/** Every tab in page order with its products, empty tabs included, and the most tabs there can be (409 beyond). */
 	@GetMapping("/product-groups")
-	public List<AdminGroup> list() {
-		return service.list();
+	public AdminGroupList list() {
+		return new AdminGroupList(service.list(), ProductPhotoService.MAX_TABS);
 	}
 
 	@GetMapping("/product-groups/{id}")

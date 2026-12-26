@@ -175,9 +175,15 @@ export interface PhotoRequest {
   imageUrl: string
 }
 
+/** Every tab, and the most tabs the home page can hold; the API refuses one more. */
+export interface AdminGroupList {
+  groups: AdminGroup[]
+  maxTabs: number
+}
+
 /** Every tab in page order, with its products. */
 export function listGroups(signal?: AbortSignal) {
-  return request<AdminGroup[]>('/api/admin/product-groups', { signal })
+  return request<AdminGroupList>('/api/admin/product-groups', { signal })
 }
 
 export function getGroup(id: number, signal?: AbortSignal) {

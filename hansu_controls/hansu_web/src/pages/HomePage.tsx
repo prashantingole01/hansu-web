@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import SiteFooter from '../components/SiteFooter'
 import SiteHeader from '../components/SiteHeader'
 import { useSite } from '../data/site'
@@ -23,6 +23,29 @@ export default function HomePage() {
   // Stays valid if the admin removed tabs since the last visit.
   const active = Math.min(chosen, Math.max(groups.length - 1, 0))
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const tabListRef = useRef<HTMLDivElement>(null)
+  // On phones the tabs scroll sideways; a fade marks each edge that has more tabs past it.
+  const [more, setMore] = useState({ left: false, right: false })
+
+  useEffect(() => {
+    const list = tabListRef.current
+    if (!list) return
+    const update = () => {
+      const left = list.scrollLeft > 1
+      const right = list.scrollLeft + list.clientWidth < list.scrollWidth - 1
+      setMore((m) => (m.left === left && m.right === right ? m : { left, right }))
+    }
+    update()
+    list.addEventListener('scroll', update, { passive: true })
+    // The tabs' widths change with the window and once the web font loads.
+    const resize = new ResizeObserver(update)
+    resize.observe(list)
+    for (const tab of list.children) resize.observe(tab)
+    return () => {
+      list.removeEventListener('scroll', update)
+      resize.disconnect()
+    }
+  }, [site])
 
   // Arrow keys, Home and End move between tabs (WAI-ARIA tabs pattern); Tab then moves into the open panel.
   function onTabKeyDown(e: KeyboardEvent<HTMLButtonElement>) {
@@ -48,7 +71,14 @@ export default function HomePage() {
         <section className="products" aria-labelledby="products-heading">
           <header className="site-container site-page-head">
             <h1 id="products-heading">Our Products</h1>
-            <div className="product-tabs" role="tablist" aria-label="Product categories">
+            <div
+              ref={tabListRef}
+              className="product-tabs"
+              role="tablist"
+              aria-label="Product categories"
+              data-more-left={more.left || undefined}
+              data-more-right={more.right || undefined}
+            >
               {groups.map((group, i) => (
                 <button
                   key={group.id}

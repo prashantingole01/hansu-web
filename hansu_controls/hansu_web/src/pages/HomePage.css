@@ -2,12 +2,16 @@
    The page frame (site-page, site-container, site-page-head), top bar, header and footer are in components/site.css.
    Class names start with product- because App.css already has .tabs/.tab for the admin.
    Products are 4 per row on desktop and tablet, so no group ends with a lone card (7 = 4 + 3), and 2 per row
-   on phones. The photos are 240px squares; desktop cards are about 280px, a small enlargement. */
+   on phones. The photos are 240px squares; desktop cards are about 280px, a small enlargement.
+   Tabs (at most 10, see ProductPhotoService.MAX_TABS): on tablets and desktops they wrap onto a second line rather
+   than run off the edge; on phones they stay on one line and swipe sideways, with a fade at each edge that has
+   more tabs past it (HomePage sets data-more-left / data-more-right). */
 
 .product-tabs {
   display: flex;
-  gap: 28px;
-  overflow-x: auto; /* scrolls sideways on narrow phones if more groups are added */
+  flex-wrap: wrap;
+  column-gap: 28px;
+  overflow-x: auto;
   scrollbar-width: none;
 }
 .product-tabs::-webkit-scrollbar {
@@ -148,9 +152,22 @@
 }
 
 @media (max-width: 760px) {
-  /* Tabs share the full width on phones. */
+  /* Tabs share the full width on phones, on one line that swipes sideways. */
   .product-tabs {
-    gap: 0;
+    flex-wrap: nowrap;
+    column-gap: 0;
+  }
+  .product-tabs[data-more-right] {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+  }
+  .product-tabs[data-more-left] {
+    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent);
+    mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent);
+  }
+  .product-tabs[data-more-left][data-more-right] {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
   }
   .product-tab {
     flex: 1 0 auto;

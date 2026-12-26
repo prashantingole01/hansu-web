@@ -136,10 +136,21 @@ class AdminSiteControllersTest {
 
 		mvc.perform(admin(get("/api/admin/product-groups")))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[0].name").value("Flameproof"))
-				.andExpect(jsonPath("$[0].photos[0].id").value(10))
-				.andExpect(jsonPath("$[0].maxPhotos").value(30))
-				.andExpect(jsonPath("$[1].photos").isEmpty());
+				.andExpect(jsonPath("$.groups[0].name").value("Flameproof"))
+				.andExpect(jsonPath("$.groups[0].photos[0].id").value(10))
+				.andExpect(jsonPath("$.groups[0].maxPhotos").value(30))
+				.andExpect(jsonPath("$.groups[1].photos").isEmpty())
+				.andExpect(jsonPath("$.maxTabs").value(10));
+	}
+
+	@Test
+	void theEleventhTabIsRefusedWith409() throws Exception {
+		given(photoService.createGroup(any())).willThrow(new ResponseStatusException(HttpStatus.CONFLICT,
+				"There are already 10 tabs, the most the home page can hold. Delete one first."));
+
+		mvc.perform(json(post("/api/admin/product-groups"), "{\"name\": \"Eleventh\"}"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.detail").value("There are already 10 tabs, the most the home page can hold. Delete one first."));
 	}
 
 	@Test
