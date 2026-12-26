@@ -12,9 +12,9 @@ public final class AccountDtos {
 	}
 
 	/** Minimum length of a new password (decided 2026-12-24). No rules about digits or symbols, as NIST advises. */
-	public static final int MIN_PASSWORD_LENGTH = 12;
-	/** Maximum length; bcrypt also caps passwords at 72 bytes, which AdminAccountService checks. */
-	public static final int MAX_PASSWORD_LENGTH = 64;
+	public static final int MIN_PASSWORD_LENGTH = PasswordRules.MIN_LENGTH;
+	/** Maximum length; PasswordRules also caps passwords at bcrypt's 72 bytes. */
+	public static final int MAX_PASSWORD_LENGTH = PasswordRules.MAX_LENGTH;
 
 	public record Account(String username, LocalDateTime passwordChangedAt) {
 

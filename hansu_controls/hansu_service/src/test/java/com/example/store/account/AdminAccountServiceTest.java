@@ -55,11 +55,14 @@ class AdminAccountServiceTest {
 
 	@Test
 	void newPasswordRules() {
-		for (String bad : new String[] {"old password 1", "my admin password", "MyAdminPassword", "ü".repeat(37)}) {
+		for (String bad : new String[] {"old password 1", "my admin password", "MyAdminPassword", "ü".repeat(37),
+				"Hansu controls 2026", "Password1234"}) {
 			assertThatThrownBy(() -> service.changePassword("admin", "old password 1", bad))
 					.as(bad)
 					.isInstanceOfSatisfying(InvalidFieldException.class, e -> assertThat(e.getField()).isEqualTo("newPassword"));
 		}
+		assertThatThrownBy(() -> service.changePassword("admin", "old password 1", "Password1234"))
+				.hasMessage("The new password is too weak: it is on a list of common passwords.");
 	}
 
 	// ---------- First start ----------

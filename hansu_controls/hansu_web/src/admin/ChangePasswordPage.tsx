@@ -2,9 +2,10 @@ import { useRef, useState, type FormEvent } from 'react'
 import Field from './Field'
 import { changePassword, FieldErrors } from './api'
 
-/** Must match AccountDtos.MIN_PASSWORD_LENGTH / MAX_PASSWORD_LENGTH in the backend. */
+/** Must match PasswordRules in the backend, which also refuses common passwords (only it has the list). */
 const MIN_LENGTH = 12
 const MAX_LENGTH = 64
+const COMPANY_NAME = 'hansu'
 
 /** The signed-in admin changes their own password. They stay signed in afterwards. */
 export default function ChangePasswordPage({ username }: { username: string }) {
@@ -28,6 +29,7 @@ export default function ChangePasswordPage({ username }: { username: string }) {
     else if (next.length > MAX_LENGTH) found.newPassword = `Use at most ${MAX_LENGTH} characters.`
     else if (next === current) found.newPassword = 'Choose a password different from the current one.'
     else if (next.toLowerCase().includes(username.toLowerCase())) found.newPassword = 'The password must not contain the username.'
+    else if (next.toLowerCase().includes(COMPANY_NAME)) found.newPassword = 'The password must not contain the company name.'
     if (!found.newPassword && confirm !== next) found.confirm = "This doesn't match the new password."
     setErrors(found)
     if (Object.keys(found).length > 0) return
@@ -87,7 +89,7 @@ export default function ChangePasswordPage({ username }: { username: string }) {
             <Field
               label="New password"
               error={errors.newPassword}
-              hint={`At least ${MIN_LENGTH} characters. Length matters more than symbols: a short sentence you can remember is ideal.`}
+              hint={`At least ${MIN_LENGTH} characters, without the username or the company name. Length matters more than symbols: a short sentence you can remember is ideal.`}
               required
               wide
             >
