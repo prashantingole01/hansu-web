@@ -49,6 +49,12 @@ Home page, editable from admin (decided 2026-12-24):
   `ProductPhotoService`, sent to admin as each tab's `maxPhotos`. The API refuses the 31st with a 400 on `groupId`;
   on `/admin/photos` a full tab's "+ Add product" is greyed out with the note "This tab is full", and the Add product
   form marks full tabs "(full)" in its Tab dropdown so they can't be picked. Editing a product in a full tab still works.
+- At most 10 tabs (decided 2026-12-26, given free on `main`): `MAX_TABS` in `ProductPhotoService`.
+  `GET /api/admin/product-groups` answers `{groups, maxTabs}`, and the API refuses the 11th tab with a 409. On
+  `/admin/photos` "+ Add tab" is greyed out with the note "The home page has 10 tabs, the most it can hold."
+- On the website, tabs that don't fit on one line wrap onto a second line on tablets and desktops. On phones (760 px
+  and narrower) the tab bar stays one line and scrolls sideways, faded at an edge with more tabs beyond it
+  (`HomePage.tsx` sets `data-more-left` / `data-more-right` on the tab list).
 - Backend: `site/` package, tables `company_details` (one row), `product_groups`, `product_photos`
   (`V5__home_page.sql`, seeded with the old static data). Seeded logo and photos point at the frontend's own files
   (`/logo.png`, `/products/...`) until the admin uploads replacements.
@@ -100,7 +106,7 @@ Still to do:
   products that only have dimension drawings (WP Start Stop PB Station, FRP PB Station with Ammeter), and the
   official ISO badge files (replaced in `public/badges/`, not through admin).
 - Go-live: the Mumbai server, HTTPS on their domain, daily backups, uptime monitoring, Google Search Console.
-- Deliverables: admin guide (PDF, mention the limits: 30 products per tab, 30 catalogues; the password rule; the 15-minute block after 5 wrong passwords), recorded one-hour training, hosting and domain in the client's name.
+- Deliverables: admin guide (PDF, mention the limits: 10 tabs, 30 products per tab, 30 catalogues; the password rule; the 15-minute block after 5 wrong passwords), recorded one-hour training, hosting and domain in the client's name.
 - Don't start About Us or its admin screens (not paid).
 
 ### Phase 1 scope in full
@@ -120,7 +126,7 @@ clean page addresses and page titles, and Google Search Console.
 
 Built beyond the quote's wording and kept in the paid scope (decided 2026-12-25): product tab management (add,
 rename, delete tabs; add, delete products), the footer's registration numbers, ISO badges and map link, and the
-limits of 30 products per tab and 30 catalogues.
+limits of 10 tabs, 30 products per tab and 30 catalogues.
 Reordering and moving products between tabs were moved to `unpaid-extras` the same day.
 
 Not in Phase 1: About Us, product filters, datasheet and drawing pages, offline downloads, enquiry forms, email
