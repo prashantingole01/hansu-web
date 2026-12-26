@@ -120,6 +120,25 @@ class ProductPhotoServiceTest {
 	}
 
 	@Test
+	void theHomePageHoldsAtMostTenTabs() {
+		given(groups.saveAndFlush(any())).willAnswer(inv -> {
+			ProductGroup g = inv.getArgument(0);
+			ReflectionTestUtils.setField(g, "id", 10L);
+			return g;
+		});
+		given(groups.count()).willReturn(9L);
+		service.createGroup(new GroupRequest("The 10th"));
+
+		given(groups.count()).willReturn(10L);
+		assertThatThrownBy(() -> service.createGroup(new GroupRequest("The 11th")))
+				.isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+					assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+					assertThat(e.getReason()).isEqualTo("There are already 10 tabs, the most the home page can hold. Delete one first.");
+				});
+		verify(groups, times(1)).saveAndFlush(any());
+	}
+
+	@Test
 	void tabNamesMustBeUnique() {
 		given(groups.existsByNameIgnoreCase("frp")).willReturn(true);
 		given(groups.existsByNameIgnoreCaseAndIdNot("Flameproof", 3L)).willReturn(true);

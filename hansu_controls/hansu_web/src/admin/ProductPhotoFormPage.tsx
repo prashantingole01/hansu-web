@@ -10,8 +10,8 @@ import { flashOnNextPage } from './flash'
 /** Add a product to a tab (id null, groupId the tab) or edit one (id set): its name and photo. Its tab can't change, and a full tab takes no new products. */
 export default function ProductPhotoFormPage({ id, groupId }: { id: number | null; groupId: number | null }) {
   const { data, error, loading, retry } = useApi(`admin-product-photo:${id ?? 'new'}`, async (signal) => {
-    const [groups, photo] = await Promise.all([listGroups(signal), id === null ? Promise.resolve(null) : getPhoto(id, signal)])
-    return { groups, photo }
+    const [list, photo] = await Promise.all([listGroups(signal), id === null ? Promise.resolve(null) : getPhoto(id, signal)])
+    return { groups: list.groups, maxTabs: list.maxTabs, photo }
   })
 
   if (error) return <main className="page"><LoadError error={error} onRetry={retry} /></main>
@@ -36,12 +36,15 @@ export default function ProductPhotoFormPage({ id, groupId }: { id: number | nul
     )
   }
   if (id === null && data.groups.every(isFull)) {
+    const roomForTab = data.groups.length < data.maxTabs
     return (
       <main className="page">
         <a className="back" href={paths.adminPhotos()}>← All products</a>
         <h1>Every tab is full</h1>
-        <p className="muted">A tab can hold {data.groups[0].maxPhotos} products. Delete a product to make room, or add a new tab.</p>
-        <a className="btn" href={paths.adminTabNew()}>+ Add tab</a>
+        <p className="muted">
+          A tab can hold {data.groups[0].maxPhotos} products. Delete a product to make room{roomForTab ? ', or add a new tab' : ''}.
+        </p>
+        {roomForTab && <a className="btn" href={paths.adminTabNew()}>+ Add tab</a>}
       </main>
     )
   }

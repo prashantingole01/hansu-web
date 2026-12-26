@@ -78,6 +78,10 @@ public final class SiteDtos {
 
 	// ---------- Admin: /api/admin/product-groups and /api/admin/product-photos ----------
 
+	/** GET /api/admin/product-groups: every tab in page order, and the most tabs the home page can hold. */
+	public record AdminGroupList(List<AdminGroup> groups, int maxTabs) {
+	}
+
 	/** A tab with all its products, including tabs with none. maxPhotos: the most products it can hold. */
 	public record AdminGroup(long id, String name, List<AdminPhoto> photos, int maxPhotos) {
 	}
