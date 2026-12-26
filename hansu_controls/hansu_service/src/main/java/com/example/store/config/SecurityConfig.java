@@ -10,6 +10,9 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
+
+import java.time.Clock;
 
 @Configuration
 public class SecurityConfig {
@@ -18,7 +21,8 @@ public class SecurityConfig {
 	 * Public: the website itself (pages and their files, see WebsiteConfig), reading the site content (company
 	 * details, home page photos), the catalogue list and its PDFs.
 	 * Admin: everything under /api/admin (HTTP Basic, checked against the admin_users table by
-	 * account.AdminUserDetailsService).
+	 * account.AdminUserDetailsService). An address with too many wrong passwords is refused with 429 for a while
+	 * (SignInLockout), before its password is checked.
 	 * <p>
 	 * CSRF: sessions are stateless, and writes to /api must carry the header
 	 * "X-Requested-With: XMLHttpRequest". A cross-site page cannot add a custom header without
@@ -26,7 +30,7 @@ public class SecurityConfig {
 	 * multipart file upload) is refused with 403. API clients such as curl just add the header.
 	 */
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+	SecurityFilterChain securityFilterChain(HttpSecurity http, SignInLockout lockout) throws Exception {
 		return http
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(HttpMethod.GET, "/api/site", "/api/catalogues", "/api/catalogues/**", "/api/files/**").permitAll()
@@ -38,6 +42,7 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.HEAD, "/**").permitAll()
 						.anyRequest().denyAll())
 				.httpBasic(Customizer.withDefaults())
+				.addFilterBefore(new SignInLockoutFilter(lockout), BasicAuthenticationFilter.class)
 				// Pages may be framed only by this site (no clickjacking from other sites).
 				.headers(h -> h.frameOptions(f -> f.sameOrigin()))
 				.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -48,6 +53,12 @@ public class SecurityConfig {
 	private static boolean isApiCallFromScript(HttpServletRequest request) {
 		return request.getRequestURI().startsWith("/api/")
 				&& "XMLHttpRequest".equals(request.getHeader("X-Requested-With"));
+	}
+
+	/** Counts wrong admin passwords per address; its listeners hear every sign-in Spring Security checks. */
+	@Bean
+	SignInLockout signInLockout() {
+		return new SignInLockout(Clock.systemUTC());
 	}
 
 	/** Encodes admin passwords as {bcrypt}$2a$...; also reads older encodings. */
