@@ -73,7 +73,7 @@ function AdminShell({ username, route, children }: { username: string; route: Ad
 }
 
 function LoginPage() {
-  const [username, setUsername] = useState('admin')
+  const [username, setUsername] = useState('') // not pre-filled: the page shouldn't hint at the username
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -99,11 +99,11 @@ function LoginPage() {
         {error ? <p className="form-alert" role="alert">{error}</p> : notice && <p className="form-note">{notice}</p>}
         <label className="field">
           <span className="field-label">Username</span>
-          <input className="input" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
+          <input className="input" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required autoFocus />
         </label>
         <label className="field">
           <span className="field-label">Password</span>
-          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required autoFocus />
+          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         </label>
         <button type="submit" className="btn btn-block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <a className="back" href={paths.home()}>← Back to website</a>

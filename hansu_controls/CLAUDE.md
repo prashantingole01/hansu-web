@@ -88,6 +88,8 @@ Admin sign-in (decided 2026-12-24):
 - One admin user in the `admin_users` table (`V6__admin_users.sql`, `account/` package), password stored as bcrypt.
   On a start with an empty table, the app creates it from `ADMIN_USERNAME` (default `admin`) and `ADMIN_PASSWORD`
   (`admin-dev` in dev), and refuses to start if `ADMIN_PASSWORD` is empty. Once the user exists, both are ignored.
+- The sign-in page starts with an empty Username field (decided 2026-12-28), so it gives no hint of the username. It
+  helps most with an `ADMIN_USERNAME` other than `admin`, worth choosing at go-live.
 - On `main` there is no change-password screen. To change or reset the password: delete the `admin_users` row and
   restart with a new `ADMIN_PASSWORD`.
 - Strong password rule (decided 2026-12-26, part of "secure sign-in"): on that first start the app refuses to start
