@@ -68,6 +68,11 @@ class FileControllerTest {
 				.andExpect(header().string("X-Frame-Options", "SAMEORIGIN"))
 				.andExpect(header().doesNotExist("Content-Security-Policy"))
 				.andExpect(content().bytes(PDF));
+		// HEAD too (link checkers, download managers): the same headers, no password.
+		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head(url))
+				.andExpect(status().isOk())
+				.andExpect(header().string("Content-Type", "application/pdf"))
+				.andExpect(header().string("Content-Length", String.valueOf(PDF.length)));
 	}
 
 	@Test

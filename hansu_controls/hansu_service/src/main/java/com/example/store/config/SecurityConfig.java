@@ -57,11 +57,16 @@ public class SecurityConfig {
 	 * a CORS preflight, and no CORS origins are allowed, so a forged form post (including a
 	 * multipart file upload) is refused with 403. API clients such as curl just add the header.
 	 */
+	/** What the website reads without signing in: its content, the catalogue PDFs and the stored files. */
+	private static final String[] PUBLIC_API = {"/api/site", "/api/catalogues", "/api/catalogues/**", "/api/files/**"};
+
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http, SignInLockout lockout, RateLimiter limiter) throws Exception {
 		return http
 				.authorizeHttpRequests(auth -> auth
-						.requestMatchers(HttpMethod.GET, "/api/site", "/api/catalogues", "/api/catalogues/**", "/api/files/**").permitAll()
+						.requestMatchers(HttpMethod.GET, PUBLIC_API).permitAll()
+						// HEAD asks for the same answer without the body: link checkers and download managers use it.
+						.requestMatchers(HttpMethod.HEAD, PUBLIC_API).permitAll()
 						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 						.requestMatchers("/actuator/health", "/actuator/attacks", "/error").permitAll()
 						.requestMatchers("/api/**", "/actuator/**").hasRole("ADMIN")

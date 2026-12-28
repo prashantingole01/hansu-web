@@ -67,6 +67,25 @@ class CatalogueControllerTest {
 	}
 
 	@Test
+	void headAnswersLikeGetWithoutSigningIn() throws Exception {
+		// Link checkers and download managers ask with HEAD first: the same headers as GET, and no body.
+		given(service.listPublic()).willReturn(List.of());
+		given(service.file(3)).willReturn(Optional.of(file("Flameproof Junction Box.pdf")));
+		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head("/api/catalogues"))
+				.andExpect(status().isOk());
+		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head("/api/catalogues/3/x.pdf"))
+				.andExpect(status().isOk())
+				.andExpect(header().string("Content-Type", "application/pdf"))
+				.andExpect(header().string("Content-Length", String.valueOf(PDF.length)))
+				.andExpect(header().string("Content-Disposition", "inline; filename=\"Flameproof Junction Box.pdf\""));
+		// Only the public addresses: HEAD on the admin API, or an unknown one, still needs the password.
+		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head("/api/admin/catalogues"))
+				.andExpect(status().isUnauthorized());
+		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head("/api/nothing"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	void nonAsciiTitlesAreEncoded() throws Exception {
 		given(service.file(4)).willReturn(Optional.of(file("Junction Box – 100 mm.pdf")));
 
