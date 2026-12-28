@@ -55,6 +55,13 @@ Home page, editable from admin (decided 2026-12-24):
 - On the website, tabs that don't fit on one line wrap onto a second line on tablets and desktops. On phones (760 px
   and narrower) the tab bar stays one line and scrolls sideways, faded at an edge with more tabs beyond it
   (`HomePage.tsx` sets `data-more-left` / `data-more-right` on the tab list).
+- Product photos are made smaller on upload (decided 2026-12-28, given free on `main`): `files/ImageShrinker` stores
+  them at most 800 px on the longest side (`FileKind.PRODUCT_PHOTO`'s `maxImageSide`), as JPEG (quality 0.85), or as
+  PNG when the photo has see-through parts. It turns phone photos upright from their EXIF orientation, and re-saving
+  drops their metadata (GPS position too). A photo is never made heavier: an upload lighter than its re-saved version
+  is kept as uploaded, if it is at most 1600 px. Over 100 megapixels, or unreadable: refused (415). The 5 MB upload
+  limit stays (decided). The logo and catalogues are stored as uploaded. TwelveMonkeys ImageIO (pure Java, BSD) reads
+  the CMYK JPEGs and WebP files that Java's own ImageIO can't.
 - Backend: `site/` package, tables `company_details` (one row), `product_groups`, `product_photos`
   (`V5__home_page.sql`, seeded with the old static data). Seeded logo and photos point at the frontend's own files
   (`/logo.png`, `/products/...`) until the admin uploads replacements.
@@ -106,7 +113,8 @@ Still to do:
   products that only have dimension drawings (WP Start Stop PB Station, FRP PB Station with Ammeter), and the
   official ISO badge files (replaced in `public/badges/`, not through admin).
 - Go-live: the Mumbai server, HTTPS on their domain, daily backups, uptime monitoring, Google Search Console.
-- Deliverables: admin guide (PDF, mention the limits: 10 tabs, 30 products per tab, 30 catalogues; the password rule; the 15-minute block after 5 wrong passwords), recorded one-hour training, hosting and domain in the client's name.
+- Deliverables: admin guide (PDF, mention the limits: 10 tabs, 30 products per tab, 30 catalogues; product photos are
+  made smaller automatically, to 800 px; the password rule; the 15-minute block after 5 wrong passwords), recorded one-hour training, hosting and domain in the client's name.
 - Don't start About Us or its admin screens (not paid).
 
 ### Phase 1 scope in full
@@ -126,7 +134,7 @@ clean page addresses and page titles, and Google Search Console.
 
 Built beyond the quote's wording and kept in the paid scope (decided 2026-12-25): product tab management (add,
 rename, delete tabs; add, delete products), the footer's registration numbers, ISO badges and map link, and the
-limits of 10 tabs, 30 products per tab and 30 catalogues.
+limits of 10 tabs, 30 products per tab and 30 catalogues, and shrinking product photos on upload (2026-12-28).
 Reordering and moving products between tabs were moved to `unpaid-extras` the same day.
 
 Not in Phase 1: About Us, product filters, datasheet and drawing pages, offline downloads, enquiry forms, email
@@ -144,6 +152,7 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
     (serves the PDF under its title); admin CRUD under `/api/admin/catalogues`
   - `files/`: file upload and storage (`FileStorage` interface, `LocalFileStorage` implementation). Each `FileKind`
     has its own folder, types and size limit: catalogue PDFs 20 MB, logo 2 MB, product photos 5 MB (PNG, JPEG, WebP).
+    `ImageShrinker` (with `ExifOrientation`) makes product photos smaller before they are stored.
   - `account/`: the admin user (`admin_users`), first-start creation (`AdminBootstrap`) and the strong-password rule
     (`PasswordRules`, with `resources/com/example/store/account/common-passwords.txt`). On `unpaid-extras` also
     `GET /api/admin/account` and `PUT /api/admin/account/password`
@@ -199,6 +208,8 @@ Frontend (from `hansu_web/`):
 - `./mvnw -Pwebsite package` runs `npm ci`, which deletes and reinstalls `hansu_web/node_modules`.
 - The "Page not found" page comes back with HTTP 200 (the server can't tell which page addresses exist). The noindex
   tag keeps it out of Google; Search Console may list such addresses as "soft 404".
+- Uploaded product photos are decoded, so a test that uploads one needs a real image (`files/TestImages`, e.g.
+  `SMALL_PNG`); a few PNG header bytes are refused as damaged.
 - `@WebMvcTest` classes `@Import(TestAdminUser.class)` (admin / `test-pass`), because security now reads users from
   the database.
 - Test classes with the same setup share one Spring context, and so one `SignInLockout`: a test that sends wrong
