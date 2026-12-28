@@ -127,6 +127,9 @@ Rate limits for public traffic (decided 2026-12-28):
   browse of 10 full tabs is about 310 requests. Signed-in admin calls (`/api/admin/**`) aren't counted.
 - Over a limit: 429 with Retry-After and "Too many requests from your network. Please try again after some time." (the
   user's wording), as JSON for API calls (the home and catalogue pages show it) and as a plain page otherwise.
+- The public API (`/api/site`, `/api/catalogues/**`, `/api/files/**`) answers HEAD as well as GET (decided 2026-12-28),
+  for link checkers and download managers. A HEAD on a stored file or PDF counts like downloading it (the app still
+  reads the file), so HEAD can't get round the download limit.
 - Counts are in memory (a restart clears them) for at most 20,000 addresses, IPv6 by /64. Refusals are logged as a
   warning at most every 10 minutes per address. Behind the HTTPS web server it counts each visitor's own address
   (`server.forward-headers-strategy=native`), like the lockout.
