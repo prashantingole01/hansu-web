@@ -71,7 +71,8 @@ Catalogue list, built end to end:
 - Backend: `catalogue/` package, `catalogues` table (`V4__catalogues.sql`), PDFs stored through `FileService` in the
   `catalogues` folder, 20 MB limit.
 - Admin screen at `/admin`: list in page order with Edit, View and Delete; add/edit form with Title and PDF (Browse,
-  then Upload, then Save). New catalogues go at the bottom (reordering is on `unpaid-extras`).
+  then Upload, then Save). New catalogues go at the bottom (reordering is on `unpaid-extras`). A title is one line
+  (like the company and tab fields), since it also becomes the PDF's file name when downloaded.
 - At most 30 catalogues (decided 2026-12-25, given free on `main`): `MAX_CATALOGUES` in `CatalogueService`.
   `GET /api/admin/catalogues` answers `{catalogues, maxCatalogues}`, and the API refuses the 31st with a 409. On
   `/admin` a full list's "+ Add catalogue" is greyed out with the note "The list is full"; `/admin/catalogues/new`
@@ -141,6 +142,12 @@ Alerts for blocks and floods (decided 2026-12-28, goes with the quote's uptime m
   attacker watch their attack work and time the next wave). With the admin password (`curl -u admin
   https://<domain>/actuator/attacks`) it adds `lastSignInBlock`, `lastRateLimit`, `signInPausedUntil` and `clearsAt`, in
   India time. Addresses are never shown, only logged.
+- Admin change log (decided 2026-12-28, from the OWASP review): `config/AdminAudit` writes one INFO line per change made
+  in the admin panel, once it is saved: "Admin change by <user> from <address>: deleted catalogue 12 "..."". Logged:
+  uploads, catalogues added/changed/deleted, tabs added/renamed/deleted, products added/changed/deleted, and company
+  details (which fields, with their new values). Typed text is put on one line and cut to 100 characters, so it can't
+  forge log lines. The services call `AdminAudit.record`; a new admin change should too. On the server:
+  `journalctl -u hansu | grep "Admin change by"`.
 - The uptime monitor set up at go-live watches it next to `/actuator/health`, so its usual "down" alert says blocks or
   floods are happening (decided: no email from the app). It is not part of `/actuator/health`, which stays UP during
   an attack. `management.endpoints.web.exposure.include=health,attacks`: nothing else under `/actuator` is exposed.
@@ -292,5 +299,8 @@ Frontend (from `hansu_web/`):
   until the policy allows it. Vite's dev server doesn't send it: check such changes with the jar (`-Pwebsite`).
   PDFs are left out because `object-src 'none'` can stop Chrome's viewer from showing them. Referrer-Policy is
   `strict-origin-when-cross-origin`.
+- The Maven wrapper checks the Maven it downloads against `distributionSha256Sum` in
+  `.mvn/wrapper/maven-wrapper.properties`. When moving to another Maven version, change both lines: the new
+  `distributionUrl` and the SHA-256 of that `-bin.zip`, checked against the SHA-512 Apache publishes for it.
 - `pom.xml` pins Tomcat 11.0.30 (`tomcat.version`; Spring Boot 4.2.0 brings 11.0.27, with CVE-2026-118028). Remove the
   pin when moving to Spring Boot 4.2.1 or later, which brings 11.0.30 itself.
