@@ -8,6 +8,7 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -40,6 +41,7 @@ public class RateLimiter {
 	private static final Logger log = LoggerFactory.getLogger(RateLimiter.class);
 
 	private final Clock clock;
+	private long lastRefusal = -1; // guarded by this; epoch millis, -1 until a request or download is refused
 	// Access order: the eldest entry is the address seen least recently.
 	private final Map<String, Visitor> visitors = new LinkedHashMap<>(256, 0.75f, true) {
 		@Override
@@ -61,6 +63,7 @@ public class RateLimiter {
 			return Optional.empty();
 		}
 		Duration wait = Duration.ofMillis((long) Math.ceil((1 - v.requests.tokens) / REQUESTS_PER_MILLI));
+		lastRefusal = clock.millis();
 		if (v.requests.timeToWarn(clock.millis())) {
 			log.warn("Rate limit: {} sent more than {} requests in a minute; refusing its requests for now.",
 					key(address), REQUESTS_PER_MINUTE);
@@ -76,6 +79,7 @@ public class RateLimiter {
 			return Optional.empty();
 		}
 		Duration wait = Duration.ofMillis((long) Math.ceil(-v.downloads.tokens / DOWNLOAD_BYTES_PER_MILLI) + 1);
+		lastRefusal = clock.millis();
 		if (v.downloads.timeToWarn(clock.millis())) {
 			log.warn("Rate limit: {} downloaded more than {} MB in an hour; refusing its downloads for now.",
 					key(address), DOWNLOAD_MB_PER_HOUR);
@@ -88,6 +92,11 @@ public class RateLimiter {
 		Visitor v = visitor(address);
 		v.downloads.refill(DOWNLOAD_BYTES, DOWNLOAD_BYTES_PER_MILLI, clock.millis());
 		v.downloads.tokens -= bytes;
+	}
+
+	/** When a request or download was last refused (for {@link AttackCheck}); empty if none since the app started. */
+	public synchronized Optional<Instant> lastRefusal() {
+		return lastRefusal < 0 ? Optional.empty() : Optional.of(Instant.ofEpochMilli(lastRefusal));
 	}
 
 	synchronized int trackedAddresses() {

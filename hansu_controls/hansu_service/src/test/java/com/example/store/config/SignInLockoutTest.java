@@ -63,6 +63,21 @@ class SignInLockoutTest {
 	}
 
 	@Test
+	void theLastBlockIsRemembered() {
+		assertThat(lockout.lastBlock()).isEmpty();
+		fail(BOT, 4);
+		assertThat(lockout.lastBlock()).as("4 wrong passwords block nothing").isEmpty();
+
+		Instant blockedAt = clock.instant();
+		lockout.failed(BOT);
+		assertThat(lockout.lastBlock()).contains(blockedAt);
+
+		clock.advance(Duration.ofMinutes(3));
+		fail("198.51.100.9", 5);
+		assertThat(lockout.lastBlock()).contains(blockedAt.plus(Duration.ofMinutes(3)));
+	}
+
+	@Test
 	void afterTheBlockTheCountStartsAgain() {
 		fail(BOT, 5);
 		clock.advance(Duration.ofMinutes(15));

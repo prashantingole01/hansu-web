@@ -35,6 +35,7 @@ public class SignInLockout {
 
 	private final Clock clock;
 	private final Map<String, Entry> entries = new HashMap<>(); // guarded by this
+	private Instant lastBlock; // guarded by this; null until an address is blocked
 
 	private static final class Entry {
 		final Deque<Instant> failures = new ArrayDeque<>();
@@ -77,6 +78,7 @@ public class SignInLockout {
 		if (e.failures.size() >= MAX_FAILURES) {
 			e.failures.clear();
 			e.lockedUntil = now.plus(LOCK);
+			lastBlock = now;
 			log.warn("Blocked {} from admin sign-in for {} minutes after {} wrong passwords.", address, LOCK.toMinutes(), MAX_FAILURES);
 		}
 	}
@@ -84,6 +86,11 @@ public class SignInLockout {
 	/** A right password from the address: its count starts again. */
 	public synchronized void succeeded(String address) {
 		entries.remove(address);
+	}
+
+	/** When an address was last blocked (for {@link AttackCheck}); empty if none since the app started. */
+	public synchronized Optional<Instant> lastBlock() {
+		return Optional.ofNullable(lastBlock);
 	}
 
 	synchronized int trackedAddresses() {

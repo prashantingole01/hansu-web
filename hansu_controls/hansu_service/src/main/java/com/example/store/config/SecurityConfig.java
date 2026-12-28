@@ -63,7 +63,7 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(HttpMethod.GET, "/api/site", "/api/catalogues", "/api/catalogues/**", "/api/files/**").permitAll()
 						.requestMatchers("/api/admin/**").hasRole("ADMIN")
-						.requestMatchers("/actuator/health", "/error").permitAll()
+						.requestMatchers("/actuator/health", "/actuator/attacks", "/error").permitAll()
 						.requestMatchers("/api/**", "/actuator/**").hasRole("ADMIN")
 						// The website: every other GET is a page or one of its files.
 						.requestMatchers(HttpMethod.GET, "/**").permitAll()
@@ -100,6 +100,12 @@ public class SecurityConfig {
 	@Bean
 	RateLimiter rateLimiter() {
 		return new RateLimiter(Clock.systemUTC());
+	}
+
+	/** The uptime monitor's attack check at /actuator/attacks: red for 15 minutes after a block or a flood. */
+	@Bean
+	AttackCheck attackCheck(SignInLockout lockout, RateLimiter limiter) {
+		return new AttackCheck(lockout, limiter, Clock.systemUTC());
 	}
 
 	/** Encodes admin passwords as {bcrypt}$2a$...; also reads older encodings. */
