@@ -29,6 +29,9 @@
 	<properties>
 		<java.version>21</java.version>
 		<twelvemonkeys.version>3.15.3</twelvemonkeys.version>
+		<!-- Spring Boot 4.2.0 brings Tomcat 11.0.27, which has CVE-2026-118028 (in RewriteValve, unused here). 11.0.30 is
+		     what Spring Boot 4.2.1 brings: remove this line when moving to Spring Boot 4.2.1 or later. -->
+		<tomcat.version>11.0.30</tomcat.version>
 	</properties>
 	<dependencies>
 		<dependency>

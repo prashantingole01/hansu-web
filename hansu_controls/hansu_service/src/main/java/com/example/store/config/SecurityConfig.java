@@ -11,11 +11,36 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
+import org.springframework.security.web.header.writers.ContentSecurityPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import java.time.Clock;
 
 @Configuration
 public class SecurityConfig {
+
+	/**
+	 * Content-Security-Policy: the browser runs scripts and loads styles, fonts, images and API calls only from this
+	 * site, so a script that got into a page some other way could neither load more code nor send data elsewhere.
+	 * No plugins (object), no changing the page's base address, forms post only here, and only this site may frame it
+	 * (as X-Frame-Options). The built website needs nothing more: one script and one stylesheet from /assets, fonts
+	 * served from the site, no inline code. Links to other sites (Google Maps, tel:, mailto:) aren't affected.
+	 */
+	public static final String CONTENT_SECURITY_POLICY =
+			"default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+
+	/**
+	 * Responses that get the policy: all but stored files and catalogue PDFs. A policy adds nothing to an image or
+	 * a PDF, and object-src 'none' can stop Chrome's built-in viewer from showing a PDF.
+	 */
+	private static final RequestMatcher NOT_A_FILE = new NegatedRequestMatcher(new OrRequestMatcher(
+			PathPatternRequestMatcher.withDefaults().matcher("/api/files/**"),
+			PathPatternRequestMatcher.withDefaults().matcher("/api/catalogues/*/*")));
 
 	/**
 	 * Public: the website itself (pages and their files, see WebsiteConfig), reading the site content (company
@@ -43,8 +68,13 @@ public class SecurityConfig {
 						.anyRequest().denyAll())
 				.httpBasic(Customizer.withDefaults())
 				.addFilterBefore(new SignInLockoutFilter(lockout), BasicAuthenticationFilter.class)
-				// Pages may be framed only by this site (no clickjacking from other sites).
-				.headers(h -> h.frameOptions(f -> f.sameOrigin()))
+				// Pages may be framed only by this site (no clickjacking from other sites). Other sites learn only
+				// this site's address from a link, never the page's (Referrer-Policy).
+				.headers(h -> h
+						.frameOptions(f -> f.sameOrigin())
+						.referrerPolicy(r -> r.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+						.addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(NOT_A_FILE,
+								new ContentSecurityPolicyHeaderWriter(CONTENT_SECURITY_POLICY))))
 				.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.csrf(csrf -> csrf.ignoringRequestMatchers(SecurityConfig::isApiCallFromScript))
 				.build();
