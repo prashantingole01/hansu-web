@@ -70,12 +70,12 @@ class RateLimitFilterTest {
 		assertThat(api.getHeader("Retry-After")).isEqualTo("1");
 		assertThat(api.getContentType()).startsWith("application/problem+json");
 		assertThat(api.getContentAsString()).contains("\"status\":429",
-				"\"detail\":\"Too many requests from your network. Please try again after sometime.\"");
+				"\"detail\":\"Too many requests from your network. Please try again after some time.\"");
 
 		MockHttpServletResponse page = get("/catalogues", "203.0.113.1", 10);
 		assertThat(page.getStatus()).isEqualTo(429);
 		assertThat(page.getContentType()).startsWith("text/html");
-		assertThat(page.getContentAsString()).contains("<p>Too many requests from your network. Please try again after sometime.</p>");
+		assertThat(page.getContentAsString()).contains("<p>Too many requests from your network. Please try again after some time.</p>");
 		assertThat(served).isEqualTo(600);
 	}
 

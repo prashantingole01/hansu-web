@@ -24,7 +24,7 @@ import java.util.Optional;
  */
 class RateLimitFilter extends OncePerRequestFilter {
 
-	static final String MESSAGE = "Too many requests from your network. Please try again after sometime.";
+	static final String MESSAGE = "Too many requests from your network. Please try again after some time.";
 
 	private static final String CATALOGUE_FILES = "/api/catalogues/";
 

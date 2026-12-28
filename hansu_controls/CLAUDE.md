@@ -103,7 +103,7 @@ Rate limits for public traffic (decided 2026-12-28):
 - `config/RateLimiter` and `RateLimitFilter`: each address may send 600 requests a minute and download 500 MB of
   stored files (catalogue PDFs, photos) an hour, counted in bytes since PDF viewers fetch one PDF in many pieces. A full
   browse of 10 full tabs is about 310 requests. Signed-in admin calls (`/api/admin/**`) aren't counted.
-- Over a limit: 429 with Retry-After and "Too many requests from your network. Please try again after sometime." (the
+- Over a limit: 429 with Retry-After and "Too many requests from your network. Please try again after some time." (the
   user's wording), as JSON for API calls (the home and catalogue pages show it) and as a plain page otherwise.
 - Counts are in memory (a restart clears them) for at most 20,000 addresses, IPv6 by /64. Refusals are logged as a
   warning at most every 10 minutes per address. Behind the HTTPS web server it counts each visitor's own address
