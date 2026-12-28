@@ -263,7 +263,7 @@ Frontend (from `hansu_web/`):
 ## Gotchas
 - `application-dev.properties` mentions a `docker-compose.yml` that isn't in the repo. Locally, MySQL runs in the
   Docker container `store-mysql` (`docker start store-mysql`).
-- `BackendApplicationTests` boots the whole app with no profile, so it has no database address and fails in
+- `HansuControlsApplicationTests` boots the whole app with no profile, so it has no database address and fails in
   `./mvnw test`. The other tests don't need a database.
 - Uploads that are never saved (uploaded, then Cancel, on any admin form) stay in the uploads folder; nothing cleans them up yet.
 - The seeded logo and product photos (`/logo.png`, `/products/...`) are frontend files. Once the admin replaces one, the
