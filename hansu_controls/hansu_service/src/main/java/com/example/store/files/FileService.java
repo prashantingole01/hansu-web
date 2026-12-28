@@ -9,6 +9,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Optional;
@@ -57,10 +58,25 @@ public class FileService {
 					.orElseThrow(() -> new InvalidFileException(
 							"A " + kind.label() + " must be " + describe(kind)));
 
+			if (kind.maxImageSide() > 0) {
+				return storeShrunk(kind, file, in.readAllBytes(), type);
+			}
 			String key = kind.folder() + "/" + UUID.randomUUID() + "." + type.extension();
 			storage.store(key, in);
 			return new StoredFile(URL_PREFIX + key, file.getOriginalFilename(), file.getSize(), type.mediaType());
 		}
+	}
+
+	/** Stores an image made smaller by {@link ImageShrinker}; its type can change (a large opaque PNG becomes JPEG). */
+	private StoredFile storeShrunk(FileKind kind, MultipartFile file, byte[] original, FileType type) throws IOException {
+		ImageShrinker.Result shrunk = ImageShrinker.shrink(original, type, kind.maxImageSide());
+		String key = kind.folder() + "/" + UUID.randomUUID() + "." + shrunk.type().extension();
+		storage.store(key, new ByteArrayInputStream(shrunk.bytes()));
+		if (shrunk.bytes() != original) {
+			log.info("Stored {} {} as {}x{} {}: {} KB instead of {} KB", kind.label(), key, shrunk.width(), shrunk.height(),
+					shrunk.type(), Math.ceilDiv(shrunk.bytes().length, 1024), Math.ceilDiv(original.length, 1024));
+		}
+		return new StoredFile(URL_PREFIX + key, file.getOriginalFilename(), shrunk.bytes().length, shrunk.type().mediaType());
 	}
 
 	/** Looks up a file by the folder and name in its URL; empty for anything that isn't a valid stored file. */

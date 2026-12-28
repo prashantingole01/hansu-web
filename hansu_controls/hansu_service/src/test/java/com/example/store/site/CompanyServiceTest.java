@@ -4,6 +4,7 @@ import com.example.store.config.InvalidFieldException;
 import com.example.store.files.FileKind;
 import com.example.store.files.FileService;
 import com.example.store.files.LocalFileStorage;
+import com.example.store.files.TestImages;
 import com.example.store.site.SiteDtos.AdminCompany;
 import com.example.store.site.SiteDtos.CompanyRequest;
 import org.junit.jupiter.api.AfterEach;
@@ -103,7 +104,7 @@ class CompanyServiceTest {
 
 	@Test
 	void refusesALogoThatIsNotAnUploadedLogo() throws Exception {
-		String photo = files.store(FileKind.PRODUCT_PHOTO, new MockMultipartFile("file", "p.png", "image/png", PNG)).url();
+		String photo = files.store(FileKind.PRODUCT_PHOTO, new MockMultipartFile("file", "p.png", "image/png", TestImages.SMALL_PNG)).url();
 
 		for (String bad : List.of("/api/files/logos/0a1b2c3d-0000-4000-8000-00000000abcd.png", photo, "https://example.com/logo.png", "/other.png")) {
 			assertThatThrownBy(() -> service.update(request(bad)))

@@ -13,9 +13,11 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
+import java.awt.image.BufferedImage;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
@@ -81,7 +83,7 @@ class FileControllerTest {
 	@Test
 	void typeComesFromContentNotName() throws Exception {
 		// A PNG renamed to .pdf is still a PNG: allowed as a product photo, stored as .png
-		mvc.perform(upload("product_photo", "fake.pdf", PNG))
+		mvc.perform(upload("product_photo", "fake.pdf", TestImages.SMALL_PNG))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.endsWith(".png")));
 		// ...but not as a catalogue
@@ -103,7 +105,7 @@ class FileControllerTest {
 		mvc.perform(upload("logo", "logo.png", PNG))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.matchesPattern("/api/files/logos/[0-9a-f-]{36}\\.png")));
-		mvc.perform(upload("product_photo", "photo.png", PNG))
+		mvc.perform(upload("product_photo", "photo.png", TestImages.SMALL_PNG))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.matchesPattern("/api/files/photos/[0-9a-f-]{36}\\.png")));
 		mvc.perform(upload("product_photo", "photo.pdf", PDF))
@@ -115,7 +117,37 @@ class FileControllerTest {
 		mvc.perform(upload("logo", "big.png", big))
 				.andExpect(status().isContentTooLarge())
 				.andExpect(jsonPath("$.errors.file").value("The file is larger than 2 MB, the limit for a logo"));
-		mvc.perform(upload("product_photo", "big.png", big)).andExpect(status().isCreated());
+		// A real photo with padding after its end: over the logo's limit, within the product photo's.
+		mvc.perform(upload("product_photo", "big.png", Arrays.copyOf(TestImages.SMALL_PNG, big.length))).andExpect(status().isCreated());
+	}
+
+	@Test
+	void productPhotosAreShrunkButLogosAreStoredAsUploaded() throws Exception {
+		byte[] photo = TestImages.jpeg(TestImages.gradient(2000, 1500), 0.95f);
+		String body = mvc.perform(upload("product_photo", "camera.jpg", photo))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.endsWith(".jpg")))
+				.andExpect(jsonPath("$.contentType").value("image/jpeg"))
+				.andExpect(jsonPath("$.originalName").value("camera.jpg"))
+				.andReturn().getResponse().getContentAsString();
+		String url = body.replaceAll(".*\"url\":\"([^\"]+)\".*", "$1");
+		long size = Long.parseLong(body.replaceAll(".*\"size\":(\\d+).*", "$1"));
+
+		byte[] stored = mvc.perform(get(url)).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+		BufferedImage image = TestImages.read(stored);
+		assertThat(image.getWidth() + "x" + image.getHeight()).isEqualTo("800x600");
+		assertThat(size).isEqualTo(stored.length).isLessThan(photo.length);
+
+		byte[] logo = TestImages.png(TestImages.gradient(1600, 400));
+		body = mvc.perform(upload("logo", "logo.png", logo)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+		mvc.perform(get(body.replaceAll(".*\"url\":\"([^\"]+)\".*", "$1"))).andExpect(content().bytes(logo));
+	}
+
+	@Test
+	void aDamagedPhotoIsRefused() throws Exception {
+		mvc.perform(upload("product_photo", "broken.png", PNG))
+				.andExpect(status().isUnsupportedMediaType())
+				.andExpect(jsonPath("$.errors.file").value("The photo couldn't be read; it may be damaged. Save it again as JPEG or PNG and upload that."));
 	}
 
 	@Test
