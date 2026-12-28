@@ -77,6 +77,78 @@ class SignInLockoutTest {
 		assertThat(lockout.lastBlock()).contains(blockedAt.plus(Duration.ofMinutes(3)));
 	}
 
+	int botnetAddresses = 0;
+
+	/** One wrong password from each of a botnet's new addresses: none of them gets near its own block. */
+	void botnet(int guesses) {
+		for (int i = 0; i < guesses; i++, botnetAddresses++) {
+			lockout.failed("10.9." + botnetAddresses / 250 + "." + botnetAddresses % 250);
+		}
+	}
+
+	@Test
+	void twentyWrongPasswordsFromAllAddressesPauseSignInForAnHour() {
+		botnet(19);
+		assertThat(lockout.remainingPause("198.51.100.1")).isEmpty();
+
+		Instant pausedAt = clock.instant();
+		botnet(1);
+		assertThat(lockout.remainingPause("198.51.100.1")).hasValue(Duration.ofHours(1));
+		assertThat(lockout.remainingLock("10.9.0.19")).as("no single address is blocked").isEmpty();
+		assertThat(lockout.pausedUntil()).contains(pausedAt.plus(Duration.ofHours(1)));
+		assertThat(lockout.lastBlock()).as("for the attack check").contains(pausedAt);
+
+		clock.advance(Duration.ofHours(1));
+		assertThat(lockout.remainingPause("198.51.100.1")).isEmpty();
+		assertThat(lockout.pausedUntil()).isEmpty();
+	}
+
+	@Test
+	void theOverallCountForgetsWrongPasswordsOlderThanAnHour() {
+		botnet(19);
+		clock.advance(Duration.ofHours(1));
+		botnet(19);
+		assertThat(lockout.remainingPause("198.51.100.1")).isEmpty();
+		botnet(1);
+		assertThat(lockout.remainingPause("198.51.100.1")).isPresent();
+	}
+
+	@Test
+	void anAddressThatSignedInWithinThirtyDaysSkipsThePauseButNotItsOwnBlock() {
+		lockout.succeeded("198.51.100.10");
+		clock.advance(Duration.ofDays(30).minusMinutes(1));
+		botnet(20);
+		assertThat(lockout.remainingPause("198.51.100.10")).isEmpty();
+		assertThat(lockout.remainingPause("198.51.100.11")).isPresent();
+
+		fail("198.51.100.10", 5);
+		assertThat(lockout.remainingLock("198.51.100.10")).isPresent();
+	}
+
+	@Test
+	void aSignInThirtyDaysAgoNoLongerCounts() {
+		lockout.succeeded("198.51.100.10");
+		clock.advance(Duration.ofDays(30));
+		botnet(20);
+		assertThat(lockout.remainingPause("198.51.100.10")).isPresent();
+	}
+
+	@Test
+	void anIpv6NetworkIsKnownAsAWhole() {
+		lockout.succeeded("2001:db8:1:2::10");
+		botnet(20);
+		assertThat(lockout.remainingPause("2001:db8:1:2:abcd::99")).as("the device's next address").isEmpty();
+		assertThat(lockout.remainingPause("2001:db8:1:3::10")).as("another network").isPresent();
+	}
+
+	@Test
+	void knownAddressesStayBounded() {
+		for (int i = 0; i <= SignInLockout.MAX_KNOWN; i++) {
+			lockout.succeeded("10.1." + i / 250 + "." + i % 250);
+		}
+		assertThat(lockout.knownAddresses()).isEqualTo(SignInLockout.MAX_KNOWN);
+	}
+
 	@Test
 	void afterTheBlockTheCountStartsAgain() {
 		fail(BOT, 5);
