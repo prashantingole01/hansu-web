@@ -1,6 +1,7 @@
 // Site content from the backend (GET /api/site, SiteController): the company details in the header and footer,
 // and the home page's product tabs. The client's team edits both in the admin panel (/admin/company, /admin/photos).
 import { useEffect, useSyncExternalStore } from 'react'
+import { getJson } from './http'
 
 export interface Company {
   name: string
@@ -53,12 +54,7 @@ function setState(next: State) {
 function load() {
   if (state.loading || state.data) return
   setState({ loading: true })
-  fetch('/api/site', { headers: { Accept: 'application/json' } })
-    .then(async (res) => {
-      if (!res.ok) throw new Error(`Request failed (${res.status})`)
-      return (await res.json()) as SiteContent
-    })
-    .then(
+  getJson<SiteContent>('/api/site').then(
       (data) => setState({ data, loading: false }),
       (error: unknown) => setState({ error: error instanceof Error ? error : new Error(String(error)), loading: false }),
     )

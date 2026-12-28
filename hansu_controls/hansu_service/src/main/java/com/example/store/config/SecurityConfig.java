@@ -11,6 +11,7 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
+import org.springframework.security.web.header.HeaderWriterFilter;
 import org.springframework.security.web.header.writers.ContentSecurityPolicyHeaderWriter;
 import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
@@ -49,13 +50,15 @@ public class SecurityConfig {
 	 * account.AdminUserDetailsService). An address with too many wrong passwords is refused with 429 for a while
 	 * (SignInLockout), before its password is checked.
 	 * <p>
+	 * Public traffic is limited per address (RateLimiter): 600 requests a minute and 500 MB of downloads an hour.
+	 * <p>
 	 * CSRF: sessions are stateless, and writes to /api must carry the header
 	 * "X-Requested-With: XMLHttpRequest". A cross-site page cannot add a custom header without
 	 * a CORS preflight, and no CORS origins are allowed, so a forged form post (including a
 	 * multipart file upload) is refused with 403. API clients such as curl just add the header.
 	 */
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http, SignInLockout lockout) throws Exception {
+	SecurityFilterChain securityFilterChain(HttpSecurity http, SignInLockout lockout, RateLimiter limiter) throws Exception {
 		return http
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(HttpMethod.GET, "/api/site", "/api/catalogues", "/api/catalogues/**", "/api/files/**").permitAll()
@@ -68,6 +71,8 @@ public class SecurityConfig {
 						.anyRequest().denyAll())
 				.httpBasic(Customizer.withDefaults())
 				.addFilterBefore(new SignInLockoutFilter(lockout), BasicAuthenticationFilter.class)
+				// Early, so a flood costs little; after the header writer, so a 429 still gets the security headers.
+				.addFilterAfter(new RateLimitFilter(limiter), HeaderWriterFilter.class)
 				// Pages may be framed only by this site (no clickjacking from other sites). Other sites learn only
 				// this site's address from a link, never the page's (Referrer-Policy).
 				.headers(h -> h
@@ -89,6 +94,12 @@ public class SecurityConfig {
 	@Bean
 	SignInLockout signInLockout() {
 		return new SignInLockout(Clock.systemUTC());
+	}
+
+	/** Counts public requests and downloads per address (in memory; a restart clears the counts). */
+	@Bean
+	RateLimiter rateLimiter() {
+		return new RateLimiter(Clock.systemUTC());
 	}
 
 	/** Encodes admin passwords as {bcrypt}$2a$...; also reads older encodings. */
