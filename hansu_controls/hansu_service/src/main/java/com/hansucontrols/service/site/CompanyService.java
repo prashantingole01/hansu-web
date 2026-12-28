@@ -1,5 +1,6 @@
 package com.hansucontrols.service.site;
 
+import com.hansucontrols.service.config.AdminAudit;
 import com.hansucontrols.service.config.InvalidFieldException;
 import com.hansucontrols.service.files.FileKind;
 import com.hansucontrols.service.files.FileService;
@@ -9,6 +10,7 @@ import com.hansucontrols.service.site.SiteDtos.CompanyRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Reads and edits the company details shown in the site header and footer. */
@@ -37,6 +39,7 @@ public class CompanyService {
 	/** Saves the details. A new logo must be an upload of kind logo; the old one is deleted once the change is saved. */
 	public AdminCompany update(CompanyRequest req) {
 		CompanyDetails c = load();
+		AdminCompany before = AdminCompany.from(c);
 		String oldLogo = c.getLogoUrl();
 		boolean newLogo = !oldLogo.equals(req.logoUrl());
 		if (newLogo && files.findByUrl(FileKind.LOGO, req.logoUrl()).isEmpty()) {
@@ -48,7 +51,27 @@ public class CompanyService {
 		if (newLogo) {
 			files.deleteAfterCommit(oldLogo);
 		}
-		return AdminCompany.from(c);
+		AdminCompany after = AdminCompany.from(c);
+		AdminAudit.record("changed the company details: " + changes(before, after));
+		return after;
+	}
+
+	/** What the admin changed, with the new values (the log needs to show, say, a phone number swapped for another). */
+	private static String changes(AdminCompany before, AdminCompany after) {
+		List<String> changed = new ArrayList<>();
+		addIfChanged(changed, "name", before.name(), after.name());
+		addIfChanged(changed, "logo", before.logoUrl(), after.logoUrl());
+		addIfChanged(changed, "address", String.join(", ", before.address()), String.join(", ", after.address()));
+		addIfChanged(changed, "short address", before.shortAddress(), after.shortAddress());
+		addIfChanged(changed, "phone numbers", String.join(", ", before.phones()), String.join(", ", after.phones()));
+		addIfChanged(changed, "email addresses", String.join(", ", before.emails()), String.join(", ", after.emails()));
+		return changed.isEmpty() ? "no changes" : String.join("; ", changed);
+	}
+
+	private static void addIfChanged(List<String> changed, String field, String before, String after) {
+		if (!before.equals(after)) {
+			changed.add(field + " now " + AdminAudit.quoted(after));
+		}
 	}
 
 	private CompanyDetails load() {

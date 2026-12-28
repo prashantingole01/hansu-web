@@ -91,6 +91,11 @@ sudo chown -R hansu:hansu /var/lib/hansu/uploads
 sudo systemctl start hansu
 ```
 
+## Reading the logs
+- Everything: `journalctl -u hansu` (add `-f` to follow, `--since today` to narrow it down).
+- What the admin changed, when and from where: `journalctl -u hansu | grep "Admin change by"`.
+- Blocks, pauses, floods and refused PDFs: `journalctl -u hansu -p warning`.
+
 ## Updating the app
 Build the new jar from `main`, copy it to `/opt/hansu/hansucontrols.jar` as in step 6, then `sudo systemctl restart hansu`.
 A restart also clears the in-memory sign-in blocks, pauses and rate-limit counts.

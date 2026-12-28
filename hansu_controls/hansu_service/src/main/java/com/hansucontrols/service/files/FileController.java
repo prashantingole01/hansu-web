@@ -1,5 +1,6 @@
 package com.hansucontrols.service.files;
 
+import com.hansucontrols.service.config.AdminAudit;
 import com.hansucontrols.service.files.FileService.Download;
 import com.hansucontrols.service.files.FileService.StoredFile;
 import org.springframework.core.io.Resource;
@@ -41,7 +42,10 @@ public class FileController {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "kind must be one of: " + Arrays.stream(FileKind.values())
 					.map(k -> k.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", ")));
 		}
-		return ResponseEntity.status(HttpStatus.CREATED).body(files.store(fileKind, file));
+		StoredFile stored = files.store(fileKind, file);
+		AdminAudit.record("uploaded a " + fileKind.label() + " file " + AdminAudit.quoted(file.getOriginalFilename()) + " ("
+				+ Math.ceilDiv(stored.size(), 1024) + " KB) as " + stored.url());
+		return ResponseEntity.status(HttpStatus.CREATED).body(stored);
 	}
 
 	/** Public download. Names are random and never reused, so responses can be cached for a long time. */
