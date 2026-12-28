@@ -41,9 +41,9 @@ as shown.
 6. On your own computer, build the jar from `main` (never from `unpaid-extras`) and copy it over:
    ```sh
    cd hansu_service && ./mvnw -Pwebsite package
-   scp target/backend-0.0.1-SNAPSHOT.jar ubuntu@<server>:app.jar
+   scp target/hansucontrols.jar ubuntu@<server>:
    ```
-   On the server: `sudo install -d /opt/hansu && sudo install -m 644 ~/app.jar /opt/hansu/app.jar`
+   On the server: `sudo install -d /opt/hansu && sudo install -m 644 ~/hansucontrols.jar /opt/hansu/hansucontrols.jar`
 7. The settings: copy `hansu.env.example` as its first lines say, and fill it in.
 8. The service: copy `hansu.service`, then start it and watch the first start:
    ```sh
@@ -92,5 +92,5 @@ sudo systemctl start hansu
 ```
 
 ## Updating the app
-Build the new jar from `main`, copy it to `/opt/hansu/app.jar` as in step 6, then `sudo systemctl restart hansu`.
+Build the new jar from `main`, copy it to `/opt/hansu/hansucontrols.jar` as in step 6, then `sudo systemctl restart hansu`.
 A restart also clears the in-memory sign-in blocks, pauses and rate-limit counts.

@@ -12,7 +12,7 @@ Wants=mysql.service
 User=hansu
 Group=hansu
 EnvironmentFile=/etc/hansu/hansu.env
-ExecStart=/usr/bin/java -Xmx512m -jar /opt/hansu/app.jar
+ExecStart=/usr/bin/java -Xmx512m -jar /opt/hansu/hansucontrols.jar
 # Java exits with 143 when systemd stops it: a normal stop, not a failure.
 SuccessExitStatus=143
 Restart=on-failure

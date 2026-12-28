@@ -203,7 +203,8 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
   except `/var/lib/hansu`), `hansu.env.example` (the settings, with `<...>` blanks for the passwords; the filled-in
   copy lives only on the server), `Caddyfile` (HTTPS for the domain, passes each visitor's address), `backup.sh`
   (nightly database dump, 30 days kept, plus an rclone copy of it and the uploads off the server).
-- `hansu_service/`: Spring Boot 4 backend, Java 21, Maven wrapper. Package: `com.example.store`
+- `hansu_service/`: Spring Boot 4 backend, Java 21, Maven wrapper. Package: `com.hansucontrols.service` (renamed from
+  the starter's `com.example.store` on 2026-12-28; Maven `com.hansucontrols:service`, jar `target/hansucontrols.jar`)
   - `site/`: home page content. Public `GET /api/site` (company details + tabs with products, no-cache); admin
     `/api/admin/company`, `/api/admin/product-groups` (tabs) and `/api/admin/product-photos`
   - `catalogue/`: Phase 1 catalogue list. Public `GET /api/catalogues` and `GET /api/catalogues/{id}/{name}.pdf`
@@ -213,7 +214,7 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
     `ImageShrinker` (with `ExifOrientation`) makes product photos smaller before they are stored; `PdfCheck` refuses
     PDFs with scripts or hidden files.
   - `account/`: the admin user (`admin_users`), first-start creation (`AdminBootstrap`) and the strong-password rule
-    (`PasswordRules`, with `resources/com/example/store/account/common-passwords.txt`). On `unpaid-extras` also
+    (`PasswordRules`, with `resources/com/hansucontrols/service/account/common-passwords.txt`). On `unpaid-extras` also
     `GET /api/admin/account` and `PUT /api/admin/account/password`
   - `config/`: security (HTTP Basic on `/api/admin/**`, users from `account/`, the wrong-password lockout in
     `SignInLockout` and `SignInLockoutFilter`, the security headers, the public rate limits in `RateLimiter` and
@@ -222,7 +223,7 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
   - On `unpaid-extras` only: `product/` (the product catalogue API) and the datasheet and drawing upload kinds
   - `db/migration/V1`–`V3` create the product tables. They stay on `main` too (Flyway's history can't lose them),
     unused there.
-- `hansu_web/`: React 19 + TypeScript + Vite frontend
+- `hansu_web/`: React 19 + TypeScript + Vite frontend, npm name `hansucontrols.web`
   - `src/pages/`: public pages
   - `src/components/SiteHeader.tsx`, `SiteFooter.tsx`, `site.css`: top bar, sticky header (logo + menu) and footer, shared by every public page. Add new pages to the `NAV` list in `SiteHeader.tsx`.
   - `src/data/site.ts`: `useSite()` loads `/api/site` once per page load, shared by the header, footer and home page; phone and map link helpers
@@ -244,7 +245,7 @@ Backend (from `hansu_service/`):
 - Run: `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` (needs MySQL on localhost:3306, db `store`)
 - Test: `./mvnw test`
 - Production jar with the website inside: `./mvnw -Pwebsite package` (runs `npm ci` and `npm run build` in
-  `hansu_web/`), then `java -jar target/backend-0.0.1-SNAPSHOT.jar` with the database and `ADMIN_PASSWORD` set
+  `hansu_web/`), then `java -jar target/hansucontrols.jar` with the database and `ADMIN_PASSWORD` set
 
 Frontend (from `hansu_web/`):
 - Dev server: `npm run dev` (sends `/api` requests to localhost:8080)
