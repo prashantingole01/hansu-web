@@ -50,6 +50,17 @@ class WebsiteConfigTest {
 	}
 
 	@Test
+	void pagesAndApiCallsGetTheSecurityPolicy() throws Exception {
+		for (String address : new String[] {"/catalogues", "/admin/photos/3", "/assets/app-abc123.js", "/api/site-typo"}) {
+			mvc.perform(get(address).with(httpBasic("admin", "test-pass")))
+					.andExpect(header().string("Content-Security-Policy", SecurityConfig.CONTENT_SECURITY_POLICY))
+					.andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"))
+					.andExpect(header().string("X-Frame-Options", "SAMEORIGIN"));
+		}
+		assertThat(SecurityConfig.CONTENT_SECURITY_POLICY).contains("default-src 'self'", "object-src 'none'", "frame-ancestors 'self'");
+	}
+
+	@Test
 	void filesAreServedAndHashedAssetsCachedForAYear() throws Exception {
 		mvc.perform(get("/logo.png")).andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-cache"));
 		mvc.perform(get("/assets/app-abc123.js"))

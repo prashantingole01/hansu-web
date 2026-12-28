@@ -54,6 +54,9 @@ class CatalogueControllerTest {
 		given(service.file(3)).willReturn(Optional.of(file("Flameproof Junction Box, 100 mm Dia.pdf")));
 
 		mvc.perform(get("/api/catalogues/3/any-name.pdf"))
+				// No policy on the PDF itself: object-src 'none' can keep Chrome's viewer from showing it.
+				.andExpect(header().doesNotExist("Content-Security-Policy"))
+				.andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"))
 				.andExpect(status().isOk())
 				.andExpect(header().string("Content-Type", "application/pdf"))
 				.andExpect(header().string("Content-Disposition", "inline; filename=\"Flameproof Junction Box, 100 mm Dia.pdf\""))

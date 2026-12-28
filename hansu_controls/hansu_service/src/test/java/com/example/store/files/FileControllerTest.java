@@ -66,6 +66,7 @@ class FileControllerTest {
 				.andExpect(header().string("Content-Type", "application/pdf"))
 				.andExpect(header().string("X-Content-Type-Options", "nosniff"))
 				.andExpect(header().string("X-Frame-Options", "SAMEORIGIN"))
+				.andExpect(header().doesNotExist("Content-Security-Policy"))
 				.andExpect(content().bytes(PDF));
 	}
 
