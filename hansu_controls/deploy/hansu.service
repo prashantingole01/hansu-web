@@ -1,0 +1,32 @@
+# The app as a service: started when the server boots, restarted if it ever stops on its own.
+# Copy to /etc/systemd/system/hansu.service, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now hansu
+# Logs: journalctl -u hansu -f
+
+[Unit]
+Description=Hansu Controls website
+After=network.target mysql.service
+Wants=mysql.service
+
+[Service]
+User=hansu
+Group=hansu
+EnvironmentFile=/etc/hansu/hansu.env
+ExecStart=/usr/bin/java -Xmx512m -jar /opt/hansu/app.jar
+# Java exits with 143 when systemd stops it: a normal stop, not a failure.
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+
+# What the app may touch, in case it is ever broken into: everything is read-only except its own folder,
+# /var/lib/hansu (systemd creates it for the hansu user; uploads go in /var/lib/hansu/uploads), and a private /tmp.
+# It can't gain new privileges or see home folders. If the app ever needs to write somewhere else, the log shows
+# "Read-only file system" with the path: add that path on a ReadWritePaths= line.
+StateDirectory=hansu
+ProtectSystem=strict
+PrivateTmp=true
+ProtectHome=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

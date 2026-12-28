@@ -156,7 +156,10 @@ Still to do:
   products that only have dimension drawings (WP Start Stop PB Station, FRP PB Station with Ammeter), and the
   official ISO badge files (replaced in `public/badges/`, not through admin).
 - Go-live: the Mumbai server, HTTPS on their domain, daily backups, uptime monitoring (two monitors: `/actuator/health`
-  for the site, `/actuator/attacks` for blocks and floods), Google Search Console.
+  for the site, `/actuator/attacks` for blocks and floods), Google Search Console. The app runs as the plain jar (built
+  from `main` with `-Pwebsite`) under systemd, behind Caddy for HTTPS, with MySQL installed on the server; not Docker
+  (decided 2026-12-28), so the server's automatic security updates patch Java and MySQL too. The steps and the files
+  to copy onto the server are in `deploy/` (see Layout).
 - Deliverables: admin guide (PDF, mention the limits: 10 tabs, 30 products per tab, 30 catalogues; product photos are
   made smaller automatically, to 800 px; the password rule; the public rate limits and their message; the 15-minute
   block after 5 wrong passwords and the hour's pause after 20 from anywhere; the sign-out after 30 minutes without
@@ -192,6 +195,11 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
 (name, make and model, specification or capacity, quantity) and customers (name, logo, industry).
 
 ## Layout
+- `deploy/`: the go-live files, copied onto the server (not part of the build). `README.md` has the setup steps in
+  order, the checks before handover and how to restore a backup. `hansu.service` (systemd: starts the jar, read-only
+  except `/var/lib/hansu`), `hansu.env.example` (the settings, with `<...>` blanks for the passwords; the filled-in
+  copy lives only on the server), `Caddyfile` (HTTPS for the domain, passes each visitor's address), `backup.sh`
+  (nightly database dump, 30 days kept, plus an rclone copy of it and the uploads off the server).
 - `hansu_service/`: Spring Boot 4 backend, Java 21, Maven wrapper. Package: `com.example.store`
   - `site/`: home page content. Public `GET /api/site` (company details + tabs with products, no-cache); admin
     `/api/admin/company`, `/api/admin/product-groups` (tabs) and `/api/admin/product-photos`

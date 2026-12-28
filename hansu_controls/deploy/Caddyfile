@@ -1,0 +1,17 @@
+# Caddy, the web server in front of the app. It gets and renews the HTTPS certificate for the domain by itself,
+# redirects http:// to https://, and passes each visitor to the app with their own address (X-Forwarded-For), which
+# the 5-try block and the rate limits count by. It replaces any X-Forwarded-For a visitor sends, so none can be faked.
+#
+# Copy to /etc/caddy/Caddyfile, replace example.com (in both places) with the client's domain, then:
+#   sudo systemctl reload caddy
+# The DNS A records of the domain and of www must already point at the server, or the certificate can't be issued.
+
+example.com {
+	reverse_proxy 127.0.0.1:8080
+	# Smaller pages, scripts and data for phones. Caddy leaves PDFs and images as they are.
+	encode zstd gzip
+}
+
+www.example.com {
+	redir https://example.com{uri} permanent
+}
