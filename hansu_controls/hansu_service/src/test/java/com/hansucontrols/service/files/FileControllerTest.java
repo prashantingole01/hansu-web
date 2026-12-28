@@ -175,6 +175,37 @@ class FileControllerTest {
 	}
 
 	@Test
+	void anUploadThatCantBeReadIs400Not500() throws Exception {
+		// As Tomcat does for a request with no multipart boundary: reading its parts fails before any controller runs.
+		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/admin/files")
+						.header("X-Requested-With", "XMLHttpRequest")
+						.with(FileControllerTest::partsCantBeRead)
+						.with(httpBasic("admin", "test-pass")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.file").value("The upload couldn't be read. Choose the file again and upload it."));
+	}
+
+	static org.springframework.mock.web.MockHttpServletRequest partsCantBeRead(org.springframework.mock.web.MockHttpServletRequest r) {
+		var broken = new org.springframework.mock.web.MockHttpServletRequest(r.getServletContext(), r.getMethod(), r.getRequestURI()) {
+			@Override
+			public java.util.Collection<jakarta.servlet.http.Part> getParts() throws jakarta.servlet.ServletException {
+				throw new jakarta.servlet.ServletException("the request was rejected because no multipart boundary was found");
+			}
+		};
+		broken.setContextPath(r.getContextPath());
+		broken.setServletPath(r.getServletPath());
+		broken.setPathInfo(r.getPathInfo());
+		broken.setRemoteAddr(r.getRemoteAddr());
+		broken.setContentType("multipart/form-data");
+		for (String name : java.util.Collections.list(r.getHeaderNames())) {
+			if (!name.equalsIgnoreCase("Content-Type")) {
+				broken.addHeader(name, r.getHeader(name));
+			}
+		}
+		return broken;
+	}
+
+	@Test
 	void failedTypeCheckLeavesNothingBehind() throws Exception {
 		long before;
 		try (var s = Files.walk(uploads)) { before = s.filter(Files::isRegularFile).count(); }
