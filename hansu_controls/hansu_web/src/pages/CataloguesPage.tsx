@@ -2,6 +2,7 @@ import SiteFooter from '../components/SiteFooter'
 import SiteHeader from '../components/SiteHeader'
 import { DownloadIcon, ExternalIcon, FileIcon } from '../components/icons'
 import { downloadName, fetchCatalogues, formatSize } from '../data/catalogues'
+import { isRateLimited } from '../data/http'
 import { usePageTitle } from '../pageTitle'
 import { useApi } from '../useApi'
 import './CataloguesPage.css'
@@ -23,7 +24,7 @@ export default function CataloguesPage() {
           <div className="site-container catalogue-body">
             {error && !catalogues ? (
               <div className="catalogue-empty" role="alert">
-                <p>We couldn't load the catalogues just now.</p>
+                <p>{isRateLimited(error) ? error.message : "We couldn't load the catalogues just now."}</p>
                 <button type="button" className="catalogue-btn" onClick={retry}>Try again</button>
               </div>
             ) : !catalogues ? (

@@ -1,5 +1,6 @@
 // Catalogue PDFs listed on the public Catalogues page, from the backend (CatalogueController).
-// The client's team adds, edits, reorders and deletes them in the admin panel (#/admin).
+// The client's team adds, edits, reorders and deletes them in the admin panel (/admin).
+import { getJson } from './http'
 
 export interface Catalogue {
   id: number
@@ -10,10 +11,8 @@ export interface Catalogue {
 }
 
 /** Every catalogue in page order. */
-export async function fetchCatalogues(signal?: AbortSignal): Promise<Catalogue[]> {
-  const res = await fetch('/api/catalogues', { signal, headers: { Accept: 'application/json' } })
-  if (!res.ok) throw new Error(`Request failed (${res.status})`)
-  return (await res.json()) as Catalogue[]
+export function fetchCatalogues(signal?: AbortSignal): Promise<Catalogue[]> {
+  return getJson<Catalogue[]>('/api/catalogues', signal)
 }
 
 const MB = 1024 * 1024

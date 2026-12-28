@@ -99,6 +99,16 @@ Admin sign-in (decided 2026-12-24):
   password (f666282 on `unpaid-extras`; bring it along when the screen goes to `main`).
 - No "forgot password" (decided).
 
+Rate limits for public traffic (decided 2026-12-28):
+- `config/RateLimiter` and `RateLimitFilter`: each address may send 600 requests a minute and download 500 MB of
+  stored files (catalogue PDFs, photos) an hour, counted in bytes since PDF viewers fetch one PDF in many pieces. A full
+  browse of 10 full tabs is about 310 requests. Signed-in admin calls (`/api/admin/**`) aren't counted.
+- Over a limit: 429 with Retry-After and "Too many requests from your network. Please try again after sometime." (the
+  user's wording), as JSON for API calls (the home and catalogue pages show it) and as a plain page otherwise.
+- Counts are in memory (a restart clears them) for at most 20,000 addresses, IPv6 by /64. Refusals are logged as a
+  warning at most every 10 minutes per address. Behind the HTTPS web server it counts each visitor's own address
+  (`server.forward-headers-strategy=native`), like the lockout.
+
 Clean page addresses:
 - `src/router.ts` uses the History API: `/catalogues`, `/admin/photos/3`, no `#/` (the site was never live with
   `#/` addresses, so nothing redirects them). An unknown address shows a "Page not found" page (with a noindex tag).
@@ -114,7 +124,7 @@ Still to do:
   official ISO badge files (replaced in `public/badges/`, not through admin).
 - Go-live: the Mumbai server, HTTPS on their domain, daily backups, uptime monitoring, Google Search Console.
 - Deliverables: admin guide (PDF, mention the limits: 10 tabs, 30 products per tab, 30 catalogues; product photos are
-  made smaller automatically, to 800 px; the password rule; the 15-minute block after 5 wrong passwords), recorded one-hour training, hosting and domain in the client's name.
+  made smaller automatically, to 800 px; the password rule; the public rate limits and their message; the 15-minute block after 5 wrong passwords), recorded one-hour training, hosting and domain in the client's name.
 - Don't start About Us or its admin screens (not paid).
 
 ### Phase 1 scope in full
@@ -157,8 +167,8 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
     (`PasswordRules`, with `resources/com/example/store/account/common-passwords.txt`). On `unpaid-extras` also
     `GET /api/admin/account` and `PUT /api/admin/account/password`
   - `config/`: security (HTTP Basic on `/api/admin/**`, users from `account/`, the wrong-password lockout in
-    `SignInLockout` and `SignInLockoutFilter`, the security headers), API error handling, serving the built website
-    (`WebsiteConfig`)
+    `SignInLockout` and `SignInLockoutFilter`, the security headers, the public rate limits in `RateLimiter` and
+    `RateLimitFilter`), API error handling, serving the built website (`WebsiteConfig`)
   - On `unpaid-extras` only: `product/` (the product catalogue API) and the datasheet and drawing upload kinds
   - `db/migration/V1`–`V3` create the product tables. They stay on `main` too (Flyway's history can't lose them),
     unused there.
@@ -168,7 +178,8 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
   - `src/data/site.ts`: `useSite()` loads `/api/site` once per page load, shared by the header, footer and home page; phone and map link helpers
   - `src/data/company.ts`: the details admin doesn't edit: tagline, ISO standard and badges, registration numbers
   - `src/data/catalogues.ts`: public catalogue list client (`/api/catalogues`), size and file name helpers
-  - `src/data/http.ts`: `ApiError`, `getJson` and `isPdf`, shared by the API clients
+  - `src/data/http.ts`: `ApiError`, `getJson` (used by `site.ts` and `catalogues.ts`; on a 429 its error carries the
+    server's message, see `isRateLimited`) and `isPdf`
   - `src/pageTitle.ts`: per-page browser tab titles (the site is one HTML page)
   - Shared page frame classes (`site-page`, `site-container`, `site-page-head`) live in `site.css`
   - `src/admin/`: admin panel. Menu, in this order: Company (`/admin/company`), Products (`/admin/photos`, the home
@@ -213,8 +224,9 @@ Frontend (from `hansu_web/`):
   `SMALL_PNG`); a few PNG header bytes are refused as damaged.
 - `@WebMvcTest` classes `@Import(TestAdminUser.class)` (admin / `test-pass`), because security now reads users from
   the database.
-- Test classes with the same setup share one Spring context, and so one `SignInLockout`: a test that sends wrong
-  passwords should use its own remote address (`SignInLockoutWebTest` does), or 5 of them block 127.0.0.1 for the rest.
+- Test classes with the same setup share one Spring context, and so one `SignInLockout` and one `RateLimiter`: a test
+  that sends wrong passwords, or hundreds of requests, should use its own remote address (`SignInLockoutWebTest` and
+  `RateLimitWebTest` do), or it blocks 127.0.0.1 for the rest.
 - Locally, 5 wrong passwords on the admin sign-in block you for 15 minutes too; restarting the backend clears it.
 - Every response but stored files and catalogue PDFs carries a Content-Security-Policy (decided 2026-12-28,
   `SecurityConfig.CONTENT_SECURITY_POLICY`): scripts, styles, fonts, images and API calls only from the site itself,

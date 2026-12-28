@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import SiteFooter from '../components/SiteFooter'
 import SiteHeader from '../components/SiteHeader'
+import { isRateLimited } from '../data/http'
 import { useSite } from '../data/site'
 import { HOME_TITLE, usePageTitle } from '../pageTitle'
 import './HomePage.css'
@@ -105,7 +106,7 @@ export default function HomePage() {
           <div className="site-container product-panels">
             {error && !site && (
               <div className="products-status" role="alert">
-                <p>We couldn't load the products just now.</p>
+                <p>{isRateLimited(error) ? error.message : "We couldn't load the products just now."}</p>
                 <button type="button" className="products-retry" onClick={retry}>Try again</button>
               </div>
             )}
