@@ -78,6 +78,25 @@ class AttackCheckTest {
 	}
 
 	@Test
+	void aSignInPauseIsRedForTheWholeHour() {
+		for (int i = 0; i < SignInLockout.MAX_FAILURES_OVERALL; i++) {
+			lockout.failed("10.9.0." + i);
+		}
+		WebEndpointResponse<Map<String, String>> answer = check.check();
+		assertThat(answer.getStatus()).isEqualTo(503);
+		assertThat(answer.getBody()).containsExactly(
+				Map.entry("status", "ATTACK"),
+				Map.entry("lastSignInBlock", "2026-12-26T15:30:00+05:30"),
+				Map.entry("signInPausedUntil", "2026-12-26T16:30:00+05:30"),
+				Map.entry("clearsAt", "2026-12-26T16:30:00+05:30"));
+
+		clock.advance(Duration.ofMinutes(59));
+		assertThat(check.check().getStatus()).as("still paused, though the block is older than 15 minutes").isEqualTo(503);
+		clock.advance(Duration.ofMinutes(1));
+		assertThat(check.check().getStatus()).isEqualTo(200);
+	}
+
+	@Test
 	void bothAtOnceShowBothTimes() {
 		block("203.0.113.7");
 		clock.advance(Duration.ofMinutes(2));

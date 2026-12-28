@@ -94,6 +94,13 @@ Admin sign-in (decided 2026-12-24):
   clears the count; requests without a password (the website) are never blocked; each block is logged as a warning.
   `server.forward-headers-strategy=native` makes the app count the visitor's own address behind an HTTPS web server
   (Caddy or nginx) at go-live; without it everyone would share one address and one bot would block the real admin.
+- Overall pause (decided 2026-12-28, part of "secure sign-in"), against a botnet whose thousands of addresses each stay
+  under the 5-try block: 20 wrong passwords from all addresses together within an hour pause admin sign-in for an hour
+  (`SignInLockout.MAX_FAILURES_OVERALL`, `PAUSE`). During it, a request with a password gets 429 with Retry-After and
+  "Sign-in is paused for security. Try again in N minutes." (the user's choice) before the password is checked, even a
+  right one. Addresses that signed in with the right password within 30 days skip the pause (decided; their own block
+  still applies). They are remembered in memory (at most 100, IPv6 by /64), so after a restart, or from a new address
+  such as mobile data, the pause applies. Each pause is logged as a warning and keeps the attack check red.
 - Inactivity sign-out (decided 2026-12-28, part of "secure sign-in"): after 30 minutes without mouse, keyboard or touch
   activity (an upload's progress counts too), an admin tab forgets the password and shows the sign-in page with "You
   were signed out after 30 minutes without activity. Please sign in again." A minute before, a notice at the top offers
@@ -117,8 +124,9 @@ Rate limits for public traffic (decided 2026-12-28):
 
 Alerts for blocks and floods (decided 2026-12-28, goes with the quote's uptime monitoring):
 - `config/AttackCheck`, at `GET /actuator/attacks` (public, like `/actuator/health`): 200 `{"status":"CLEAR"}`, or 503
-  `{"status":"ATTACK", "lastSignInBlock", "lastRateLimit", "clearsAt"}` for 15 minutes after the last wrong-password
-  block or rate-limit refusal (any one counts, decided). Times are India time; addresses are never shown, only logged.
+  `{"status":"ATTACK", "lastSignInBlock", "lastRateLimit", "signInPausedUntil", "clearsAt"}` for 15 minutes after the
+  last wrong-password block or rate-limit refusal (any one counts, decided), and for as long as sign-in is paused. Times
+  are India time; addresses are never shown, only logged.
 - The uptime monitor set up at go-live watches it next to `/actuator/health`, so its usual "down" alert says blocks or
   floods are happening (decided: no email from the app). It is not part of `/actuator/health`, which stays UP during
   an attack. `management.endpoints.web.exposure.include=health,attacks`: nothing else under `/actuator` is exposed.
@@ -140,8 +148,9 @@ Still to do:
   for the site, `/actuator/attacks` for blocks and floods), Google Search Console.
 - Deliverables: admin guide (PDF, mention the limits: 10 tabs, 30 products per tab, 30 catalogues; product photos are
   made smaller automatically, to 800 px; the password rule; the public rate limits and their message; the 15-minute
-  block after 5 wrong passwords; the sign-out after 30 minutes without activity; what an attack alert means and what
-  to do), recorded one-hour training, hosting and domain in the client's name.
+  block after 5 wrong passwords and the hour's pause after 20 from anywhere; the sign-out after 30 minutes without
+  activity; what an attack alert means and what to do), recorded one-hour training, hosting and domain in the client's
+  name.
 - Don't start About Us or its admin screens (not paid).
 
 ### Phase 1 scope in full
@@ -246,9 +255,12 @@ Frontend (from `hansu_web/`):
   that sends wrong passwords, or hundreds of requests, should use its own remote address (`SignInLockoutWebTest` and
   `RateLimitWebTest` do), or it blocks 127.0.0.1 for the rest. `RateLimitWebTest` also runs its `RateLimiter` on a
   clock that doesn't move (`@TestBean`), since on the real clock a slow moment refills a request and breaks exact counts.
+  The tests sharing a context must also send fewer than 20 wrong passwords in all, or the overall pause stops their
+  admin requests; `SignInPauseWebTest` has its own `SignInLockout` (`@TestBean`) for that reason.
 - `/actuator/attacks` answers 503 while blocks or floods are recent. Never use it as a server health check (a load
   balancer or restart script would take the site down during an attack): that is `/actuator/health`.
-- Locally, 5 wrong passwords on the admin sign-in block you for 15 minutes too; restarting the backend clears it.
+- Locally, 5 wrong passwords on the admin sign-in block you for 15 minutes too, and 20 from anywhere within an hour
+  pause sign-in for an hour (unless you signed in successfully before); restarting the backend clears both.
 - Every response but stored files and catalogue PDFs carries a Content-Security-Policy (decided 2026-12-28,
   `SecurityConfig.CONTENT_SECURITY_POLICY`): scripts, styles, fonts, images and API calls only from the site itself,
   no inline scripts. Anything from another site (analytics, a map embed, a font CDN) or an inline script is blocked

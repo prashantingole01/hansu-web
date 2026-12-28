@@ -15,8 +15,8 @@ import java.util.Optional;
 
 /**
  * Answers 429 to a request that carries a username and password (HTTP Basic) from an address {@link SignInLockout}
- * has blocked, before the password is checked: a blocked bot costs no password hashing. Requests without a password,
- * such as the website's pages, are never blocked.
+ * has blocked, or while it has paused sign-in for that address, before the password is checked: a blocked bot costs
+ * no password hashing. Requests without a password, such as the website's pages, are never blocked.
  */
 class SignInLockoutFilter extends OncePerRequestFilter {
 
@@ -35,14 +35,17 @@ class SignInLockoutFilter extends OncePerRequestFilter {
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
-		Optional<Duration> left = lockout.remainingLock(request.getRemoteAddr());
+		String address = request.getRemoteAddr();
+		Optional<Duration> blocked = lockout.remainingLock(address);
+		Optional<Duration> left = blocked.or(() -> lockout.remainingPause(address));
 		if (left.isEmpty()) {
 			chain.doFilter(request, response);
 			return;
 		}
 		long seconds = Math.max(1, left.get().toSeconds() + (left.get().toNanosPart() > 0 ? 1 : 0));
 		long minutes = (seconds + 59) / 60;
-		String detail = "Too many wrong passwords. Try again in " + minutes + (minutes == 1 ? " minute." : " minutes.");
+		String wait = "Try again in " + minutes + (minutes == 1 ? " minute." : " minutes.");
+		String detail = (blocked.isPresent() ? "Too many wrong passwords. " : "Sign-in is paused for security. ") + wait;
 		response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
 		response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(seconds));
 		response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
