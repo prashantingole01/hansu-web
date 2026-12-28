@@ -54,13 +54,22 @@ class AttackCheckWebTest {
 			})).andExpect(status().isUnauthorized());
 		}
 
-		// No password needed: the uptime monitor calls it like any visitor.
+		// No password needed: the uptime monitor calls it like any visitor, and sees only the status.
 		mvc.perform(get("/actuator/attacks"))
+				.andExpect(status().isServiceUnavailable())
+				.andExpect(content().json("{\"status\":\"ATTACK\"}", org.springframework.test.json.JsonCompareMode.STRICT));
+		// With the admin password, the times too; still no addresses.
+		mvc.perform(get("/actuator/attacks").with(httpBasic("admin", "test-pass")))
 				.andExpect(status().isServiceUnavailable())
 				.andExpect(jsonPath("$.status").value("ATTACK"))
 				.andExpect(jsonPath("$.lastSignInBlock").exists())
 				.andExpect(jsonPath("$.clearsAt").exists())
 				.andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(bot))));
+		// A wrong password gets no further than anywhere else (and counts as a wrong password).
+		mvc.perform(get("/actuator/attacks").with(httpBasic("admin", "guess")).with(r -> {
+			r.setRemoteAddr("203.0.113.71");
+			return r;
+		})).andExpect(status().isUnauthorized());
 		mvc.perform(get("/actuator/health"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("UP"));

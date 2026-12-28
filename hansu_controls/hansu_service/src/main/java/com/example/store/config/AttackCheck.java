@@ -1,5 +1,6 @@
 package com.example.store.config;
 
+import org.springframework.boot.actuate.endpoint.SecurityContext;
 import org.springframework.boot.actuate.endpoint.annotation.Endpoint;
 import org.springframework.boot.actuate.endpoint.annotation.ReadOperation;
 import org.springframework.boot.actuate.endpoint.web.WebEndpointResponse;
@@ -24,7 +25,10 @@ import java.util.stream.Stream;
  * happening; the server log names the addresses. Fifteen minutes is long enough for a monitor checking every 5 minutes
  * to see it. It is not part of /actuator/health, so an attack never makes the site itself look down.
  * <p>
- * The answer is public, so it gives times only, never addresses. Times are India time, for the client's team.
+ * The answer is public, so it says only CLEAR or ATTACK (decided 2026-12-28): when blocks and floods happened, and
+ * when a pause ends, would let an attacker watch their attack work and time the next wave. With the admin password
+ * ({@code curl -u admin https://.../actuator/attacks}) it adds those times, in India time; addresses are only ever in
+ * the server log.
  */
 @Endpoint(id = "attacks")
 public class AttackCheck {
@@ -43,13 +47,16 @@ public class AttackCheck {
 	}
 
 	@ReadOperation
-	public WebEndpointResponse<Map<String, String>> check() {
+	public WebEndpointResponse<Map<String, String>> check(SecurityContext caller) {
 		Instant since = clock.instant().minus(RED_FOR);
 		Optional<Instant> block = lockout.lastBlock().filter(since::isBefore);
 		Optional<Instant> refusal = limiter.lastRefusal().filter(since::isBefore);
 		Optional<Instant> pausedUntil = lockout.pausedUntil();
 		if (block.isEmpty() && refusal.isEmpty() && pausedUntil.isEmpty()) {
 			return new WebEndpointResponse<>(Map.of("status", "CLEAR"), WebEndpointResponse.STATUS_OK);
+		}
+		if (!caller.isUserInRole("ADMIN")) {
+			return new WebEndpointResponse<>(Map.of("status", "ATTACK"), WebEndpointResponse.STATUS_SERVICE_UNAVAILABLE);
 		}
 		Map<String, String> body = new LinkedHashMap<>();
 		body.put("status", "ATTACK");
