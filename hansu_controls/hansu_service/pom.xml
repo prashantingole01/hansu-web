@@ -8,11 +8,11 @@
 		<version>4.2.0</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
-	<groupId>com.example</groupId>
-	<artifactId>backend</artifactId>
+	<groupId>com.hansucontrols</groupId>
+	<artifactId>service</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>backend</name>
-	<description/>
+	<name>Hansu Controls service</name>
+	<description>The Hansu Controls website: backend and admin API, serving the built website too</description>
 	<url/>
 	<licenses>
 		<license/>
@@ -127,6 +127,8 @@
 	</dependencies>
 
 	<build>
+		<!-- The jar is target/hansucontrols.jar (deploy/README.md copies it to the server). -->
+		<finalName>hansucontrols</finalName>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
