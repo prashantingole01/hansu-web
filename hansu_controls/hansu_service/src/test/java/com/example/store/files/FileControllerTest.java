@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({SecurityConfig.class, TestAdminUser.class, FileService.class, LocalFileStorage.class})
 class FileControllerTest {
 
-	static final byte[] PDF = "%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF".getBytes(StandardCharsets.US_ASCII);
+	static final byte[] PDF = TestPdfs.SIMPLE;
 	static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
 
 	@TempDir
@@ -175,6 +175,17 @@ class FileControllerTest {
 		try (var s = Files.walk(uploads)) { before = s.filter(Files::isRegularFile).count(); }
 		mvc.perform(upload("catalogue", "x.txt", "hello".getBytes(StandardCharsets.UTF_8)))
 				.andExpect(status().isUnsupportedMediaType());
+		try (var s = Files.walk(uploads)) { assertThat(s.filter(Files::isRegularFile).count()).isEqualTo(before); }
+	}
+
+	@Test
+	void aCataloguePdfWithAScriptIsRefusedAndNotStored() throws Exception {
+		long before;
+		try (var s = Files.walk(uploads)) { before = s.filter(Files::isRegularFile).count(); }
+		mvc.perform(upload("catalogue", "Catalogue 2027.pdf", TestPdfs.scriptOnOpen()))
+				.andExpect(status().isUnsupportedMediaType())
+				.andExpect(jsonPath("$.errors.file").value("This PDF contains scripts or attached files, which a catalogue "
+						+ "doesn't need. Save it again with \"Print to PDF\" and upload that."));
 		try (var s = Files.walk(uploads)) { assertThat(s.filter(Files::isRegularFile).count()).isEqualTo(before); }
 	}
 }
