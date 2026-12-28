@@ -15,6 +15,8 @@ public final class CatalogueDtos {
 	}
 
 	/** What POST /api/admin/files returns for kind=catalogue. */
+	/** Like the company and tab fields: a title is one line (it also becomes the PDF's file name when downloaded). */
+	static final String ONE_LINE = "[^\\r\\n]*";
 	static final String CATALOGUE_FILE = "/api/files/catalogues/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.pdf";
 
 	/**
@@ -45,7 +47,7 @@ public final class CatalogueDtos {
 	 * Upload the PDF to POST /api/admin/files (kind=catalogue) first and send the URL it returns.
 	 */
 	public record CatalogueRequest(
-			@NotBlank @Size(max = 200) String title,
+			@NotBlank @Size(max = 200) @Pattern(regexp = ONE_LINE, message = "must be on one line") String title,
 			@NotBlank @Pattern(regexp = CATALOGUE_FILE, message = "must be a PDF uploaded as a catalogue") String fileUrl) {
 	}
 

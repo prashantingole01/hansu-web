@@ -3,6 +3,7 @@ package com.hansucontrols.service.catalogue;
 import com.hansucontrols.service.catalogue.CatalogueDtos.AdminCatalogue;
 import com.hansucontrols.service.catalogue.CatalogueDtos.CatalogueItem;
 import com.hansucontrols.service.catalogue.CatalogueDtos.CatalogueRequest;
+import com.hansucontrols.service.config.AdminAudit;
 import com.hansucontrols.service.config.InvalidFieldException;
 import com.hansucontrols.service.files.FileKind;
 import com.hansucontrols.service.files.FileService;
@@ -72,6 +73,7 @@ public class CatalogueService {
 		}
 		Catalogue c = new Catalogue(req.title().trim(), req.fileUrl(), sizeOf(req.fileUrl()), catalogues.findMaxSortOrder() + 1);
 		catalogues.saveAndFlush(c);
+		AdminAudit.record("added catalogue " + c.getId() + " " + AdminAudit.quoted(c.getTitle()));
 		return AdminCatalogue.from(c);
 	}
 
@@ -83,11 +85,15 @@ public class CatalogueService {
 		}
 		Catalogue c = found.get();
 		String oldUrl = c.getFileUrl();
+		String oldTitle = c.getTitle();
 		if (!oldUrl.equals(req.fileUrl())) {
 			c.setFile(req.fileUrl(), sizeOf(req.fileUrl()));
 		}
 		c.setTitle(req.title().trim());
 		catalogues.flush();
+		String changes = (oldTitle.equals(c.getTitle()) ? "" : "title was " + AdminAudit.quoted(oldTitle))
+				+ (oldUrl.equals(c.getFileUrl()) ? "" : (oldTitle.equals(c.getTitle()) ? "" : "; ") + "new PDF");
+		AdminAudit.record("changed catalogue " + id + " " + AdminAudit.quoted(c.getTitle()) + " (" + (changes.isEmpty() ? "no changes" : changes) + ")");
 		if (!oldUrl.equals(c.getFileUrl())) {
 			deleteFileAfterCommitIfUnused(oldUrl);
 		}
@@ -102,6 +108,7 @@ public class CatalogueService {
 		}
 		catalogues.delete(found.get());
 		catalogues.flush();
+		AdminAudit.record("deleted catalogue " + id + " " + AdminAudit.quoted(found.get().getTitle()));
 		deleteFileAfterCommitIfUnused(found.get().getFileUrl());
 		return true;
 	}

@@ -11,7 +11,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -29,6 +32,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
 
 /** Service rules with the real file storage (in a temp folder) and a mocked database. */
+@ExtendWith(OutputCaptureExtension.class)
 class CatalogueServiceTest {
 
 	static final byte[] PDF = TestPdfs.SIMPLE;
@@ -154,7 +158,7 @@ class CatalogueServiceTest {
 
 		assertThat(c.getTitle()).isEqualTo("Renamed");
 		assertThat(exists(url)).isTrue();
-		assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
+		assertThat(TransactionSynchronizationManager.getSynchronizations()).as("only the change-log line; no file deleted").hasSize(1);
 	}
 
 	@Test
@@ -165,7 +169,7 @@ class CatalogueServiceTest {
 	}
 
 	@Test
-	void deleteRemovesTheFileAfterCommit() throws Exception {
+	void deleteRemovesTheFileAfterCommit(CapturedOutput log) throws Exception {
 		String url = upload(PDF);
 		Catalogue c = catalogue(1, url, 1);
 		given(repo.findById(1L)).willReturn(Optional.of(c));
@@ -173,8 +177,10 @@ class CatalogueServiceTest {
 		assertThat(service.delete(1)).isTrue();
 		verify(repo).delete(c);
 		assertThat(exists(url)).isTrue();
+		assertThat(log.getOut()).doesNotContain("deleted catalogue 1");
 		commit();
 		assertThat(exists(url)).isFalse();
+		assertThat(log.getOut()).contains("Admin change by unknown from unknown: deleted catalogue 1 \"" + c.getTitle() + "\"");
 	}
 
 	@Test

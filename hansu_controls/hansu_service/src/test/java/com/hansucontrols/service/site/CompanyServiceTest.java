@@ -10,7 +10,10 @@ import com.hansucontrols.service.site.SiteDtos.CompanyRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionSynchronizationUtils;
@@ -25,6 +28,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
 /** Company details rules with the real file storage (in a temp folder) and a mocked database. */
+@ExtendWith(OutputCaptureExtension.class)
 class CompanyServiceTest {
 
 	static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
@@ -67,6 +71,19 @@ class CompanyServiceTest {
 	}
 
 	@Test
+	void theLogSaysWhichDetailsChangedAndTheirNewValues(CapturedOutput log) {
+		service.update(request("/logo.png"));
+		TransactionSynchronizationUtils.triggerAfterCommit();
+		TransactionSynchronizationManager.clearSynchronization();
+		TransactionSynchronizationManager.initSynchronization();
+		CompanyRequest r = request("/logo.png");
+		service.update(new CompanyRequest(r.name(), r.logoUrl(), r.address(), r.shortAddress(), java.util.List.of("99999 00000"), r.emails()));
+		TransactionSynchronizationUtils.triggerAfterCommit();
+
+		assertThat(log.getOut()).contains("changed the company details: phone numbers now \"99999 00000\"");
+	}
+
+	@Test
 	void savesTrimmedDetailsAndKeepsTheLogo() {
 		AdminCompany saved = service.update(request("/logo.png"));
 
@@ -76,7 +93,7 @@ class CompanyServiceTest {
 		assertThat(saved.phones()).containsExactly("98215 50302", "022 2769 1234");
 		assertThat(saved.emails()).containsExactly("sales@hansucontrols.in");
 		assertThat(saved.logoUrl()).isEqualTo("/logo.png");
-		assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
+		assertThat(TransactionSynchronizationManager.getSynchronizations()).as("only the change-log line; no file deleted").hasSize(1);
 	}
 
 	@Test
@@ -99,7 +116,7 @@ class CompanyServiceTest {
 		service.update(request(uploadLogo()));
 
 		// /logo.png is the frontend's own file, not an upload: nothing to delete.
-		assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
+		assertThat(TransactionSynchronizationManager.getSynchronizations()).as("only the change-log line; no file deleted").hasSize(1);
 	}
 
 	@Test

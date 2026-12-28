@@ -118,6 +118,11 @@ class AdminCatalogueControllerTest {
 		mvc.perform(json(post("/api/admin/catalogues"), "{\"title\": \"" + "x".repeat(201) + "\", \"fileUrl\": \"" + FILE + "\"}"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.errors.title").exists());
+		for (String twoLines : new String[] {"Line one\\nLine two", "Line one\\r\\nSet-Cookie: x=1"}) {
+			mvc.perform(json(post("/api/admin/catalogues"), "{\"title\": \"" + twoLines + "\", \"fileUrl\": \"" + FILE + "\"}"))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.errors.title").value("must be on one line"));
+		}
 		verifyNoInteractions(service);
 	}
 

@@ -6,6 +6,7 @@ import com.hansucontrols.service.product.DuplicateProductException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.util.unit.DataSize;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -82,6 +83,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, "The file is larger than " + limit);
 		body.setProperty("errors", Map.of("file", "The file is larger than " + limit));
 		return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(body);
+	}
+
+	/**
+	 * An upload request that can't be read as a file upload (no boundary, cut off, not multipart at all). Spring reads it
+	 * before choosing the controller, so without this it would end as a 500. Too large stays a 413, above.
+	 */
+	@ExceptionHandler(MultipartException.class)
+	ProblemDetail brokenUpload(MultipartException ex) {
+		String message = "The upload couldn't be read. Choose the file again and upload it.";
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message);
+		body.setProperty("errors", Map.of("file", message));
+		return body;
 	}
 
 	/** Fallback for a unique key clash that slipped past the service checks (e.g. two saves racing). */

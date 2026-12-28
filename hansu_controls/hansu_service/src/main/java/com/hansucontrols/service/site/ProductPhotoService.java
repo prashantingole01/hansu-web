@@ -1,5 +1,6 @@
 package com.hansucontrols.service.site;
 
+import com.hansucontrols.service.config.AdminAudit;
 import com.hansucontrols.service.config.InvalidFieldException;
 import com.hansucontrols.service.files.FileKind;
 import com.hansucontrols.service.files.FileService;
@@ -88,6 +89,7 @@ public class ProductPhotoService {
 		}
 		ProductGroup g = new ProductGroup(name, groups.findMaxSortOrder() + 1);
 		groups.saveAndFlush(g);
+		AdminAudit.record("added tab " + g.getId() + " " + AdminAudit.quoted(g.getName()));
 		return adminGroup(g, List.of());
 	}
 
@@ -101,8 +103,10 @@ public class ProductPhotoService {
 			throw duplicateName(name);
 		}
 		ProductGroup g = found.get();
+		String oldName = g.getName();
 		g.setName(name);
 		groups.flush();
+		AdminAudit.record("renamed tab " + id + " " + AdminAudit.quoted(oldName) + " to " + AdminAudit.quoted(name));
 		return Optional.of(adminGroup(g, photos.findByGroup_IdOrderBySortOrderAscIdAsc(id)));
 	}
 
@@ -119,6 +123,7 @@ public class ProductPhotoService {
 		}
 		groups.delete(found.get());
 		groups.flush();
+		AdminAudit.record("deleted tab " + id + " " + AdminAudit.quoted(found.get().getName()));
 		return true;
 	}
 
@@ -143,6 +148,7 @@ public class ProductPhotoService {
 		requireUploadedPhoto(req.imageUrl());
 		ProductPhoto p = new ProductPhoto(group, req.name().trim(), req.imageUrl(), photos.findMaxSortOrder(group.getId()) + 1);
 		photos.saveAndFlush(p);
+		AdminAudit.record("added product " + p.getId() + " " + AdminAudit.quoted(p.getName()) + " to tab " + AdminAudit.quoted(group.getName()));
 		return AdminPhoto.from(p);
 	}
 
@@ -154,6 +160,7 @@ public class ProductPhotoService {
 		}
 		ProductPhoto p = found.get();
 		String oldUrl = p.getImageUrl();
+		String oldName = p.getName();
 		boolean newPhoto = !oldUrl.equals(req.imageUrl());
 		if (newPhoto) {
 			requireUploadedPhoto(req.imageUrl());
@@ -167,6 +174,10 @@ public class ProductPhotoService {
 		p.setName(req.name().trim());
 		p.setImageUrl(req.imageUrl());
 		photos.flush();
+		String changes = (oldName.equals(p.getName()) ? "" : "name was " + AdminAudit.quoted(oldName))
+				+ (newPhoto ? (oldName.equals(p.getName()) ? "" : "; ") + "new photo" : "");
+		AdminAudit.record("changed product " + id + " " + AdminAudit.quoted(p.getName()) + " in tab " + AdminAudit.quoted(p.getGroup().getName())
+				+ " (" + (changes.isEmpty() ? "no changes" : changes) + ")");
 		if (newPhoto) {
 			deletePhotoFileIfUnused(oldUrl);
 		}
@@ -181,6 +192,8 @@ public class ProductPhotoService {
 		}
 		photos.delete(found.get());
 		photos.flush();
+		AdminAudit.record("deleted product " + id + " " + AdminAudit.quoted(found.get().getName()) + " from tab "
+				+ AdminAudit.quoted(found.get().getGroup().getName()));
 		deletePhotoFileIfUnused(found.get().getImageUrl());
 		return true;
 	}

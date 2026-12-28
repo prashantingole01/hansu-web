@@ -260,7 +260,7 @@ class ProductPhotoServiceTest {
 
 		assertThat(p.getName()).isEqualTo("Flameproof Break Glass Unit");
 		assertThat(p.getSortOrder()).isEqualTo(4);
-		assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
+		assertThat(TransactionSynchronizationManager.getSynchronizations()).as("only the change-log line; no file deleted").hasSize(1);
 	}
 
 	@Test
