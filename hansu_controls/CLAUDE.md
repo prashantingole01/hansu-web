@@ -76,6 +76,13 @@ Catalogue list, built end to end:
   `GET /api/admin/catalogues` answers `{catalogues, maxCatalogues}`, and the API refuses the 31st with a 409. On
   `/admin` a full list's "+ Add catalogue" is greyed out with the note "The list is full"; `/admin/catalogues/new`
   checks first and shows "The list is full" before any PDF is uploaded. Editing and deleting still work.
+- Risky PDFs are refused (decided 2026-12-28): `files/PdfCheck` (Apache PDFBox, Apache licence) looks through every
+  object of an uploaded PDF and refuses scripts, actions that start a program, hidden or attached files, XFA forms and
+  embedded Flash: 415 with "This PDF contains scripts or attached files, which a catalogue doesn't need. Save it again
+  with "Print to PDF" and upload that." PDFs that need a password to open, or can't be read, are refused too. Links,
+  "open at page 1" and copy restrictions are fine: PDFs from Chrome, LibreOffice and Ghostscript (PDF/A too) pass. Each
+  refusal is logged as a warning. What is inside fonts and images isn't checked (no virus scanner, decided). A 19 MB,
+  160-page PDF takes about 0.6 s.
 
 Admin sign-in (decided 2026-12-24):
 - One admin user in the `admin_users` table (`V6__admin_users.sql`, `account/` package), password stored as bcrypt.
@@ -149,8 +156,8 @@ Still to do:
 - Deliverables: admin guide (PDF, mention the limits: 10 tabs, 30 products per tab, 30 catalogues; product photos are
   made smaller automatically, to 800 px; the password rule; the public rate limits and their message; the 15-minute
   block after 5 wrong passwords and the hour's pause after 20 from anywhere; the sign-out after 30 minutes without
-  activity; what an attack alert means and what to do), recorded one-hour training, hosting and domain in the client's
-  name.
+  activity; what an attack alert means and what to do; why a catalogue PDF can be refused and how to save it again),
+  recorded one-hour training, hosting and domain in the client's name.
 - Don't start About Us or its admin screens (not paid).
 
 ### Phase 1 scope in full
@@ -188,7 +195,8 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
     (serves the PDF under its title); admin CRUD under `/api/admin/catalogues`
   - `files/`: file upload and storage (`FileStorage` interface, `LocalFileStorage` implementation). Each `FileKind`
     has its own folder, types and size limit: catalogue PDFs 20 MB, logo 2 MB, product photos 5 MB (PNG, JPEG, WebP).
-    `ImageShrinker` (with `ExifOrientation`) makes product photos smaller before they are stored.
+    `ImageShrinker` (with `ExifOrientation`) makes product photos smaller before they are stored; `PdfCheck` refuses
+    PDFs with scripts or hidden files.
   - `account/`: the admin user (`admin_users`), first-start creation (`AdminBootstrap`) and the strong-password rule
     (`PasswordRules`, with `resources/com/example/store/account/common-passwords.txt`). On `unpaid-extras` also
     `GET /api/admin/account` and `PUT /api/admin/account/password`
@@ -247,8 +255,9 @@ Frontend (from `hansu_web/`):
 - `./mvnw -Pwebsite package` runs `npm ci`, which deletes and reinstalls `hansu_web/node_modules`.
 - The "Page not found" page comes back with HTTP 200 (the server can't tell which page addresses exist). The noindex
   tag keeps it out of Google; Search Console may list such addresses as "soft 404".
-- Uploaded product photos are decoded, so a test that uploads one needs a real image (`files/TestImages`, e.g.
-  `SMALL_PNG`); a few PNG header bytes are refused as damaged.
+- Uploaded product photos are decoded and uploaded PDFs are read, so a test that uploads one needs a real file
+  (`files/TestImages`, e.g. `SMALL_PNG`; `files/TestPdfs`, e.g. `SIMPLE`, and risky ones such as `scriptOnOpen()`);
+  a few header bytes are refused as damaged.
 - `@WebMvcTest` classes `@Import(TestAdminUser.class)` (admin / `test-pass`), because security now reads users from
   the database.
 - Test classes with the same setup share one Spring context, and so one `SignInLockout` and one `RateLimiter`: a test

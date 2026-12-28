@@ -5,6 +5,7 @@ import com.example.store.files.FileKind;
 import com.example.store.files.FileService;
 import com.example.store.files.LocalFileStorage;
 import com.example.store.files.TestImages;
+import com.example.store.files.TestPdfs;
 import com.example.store.site.SiteDtos.AdminPhoto;
 import com.example.store.site.SiteDtos.GroupRequest;
 import com.example.store.site.SiteDtos.PhotoRequest;
@@ -214,7 +215,7 @@ class ProductPhotoServiceTest {
 	@Test
 	void newPhotoNeedsAnUploadedPhotoAndAnExistingTab() throws Exception {
 		String catalogue = files.store(FileKind.CATALOGUE, new MockMultipartFile("file", "c.pdf", "application/pdf",
-				"%PDF-1.7 x".getBytes())).url();
+				TestPdfs.SIMPLE)).url();
 
 		for (String bad : List.of("/products/flp-break-glass.webp", catalogue, "/api/files/photos/0a1b2c3d-0000-4000-8000-00000000abcd.png")) {
 			assertThatThrownBy(() -> service.createPhoto(new PhotoRequest(1L, "X", bad)))

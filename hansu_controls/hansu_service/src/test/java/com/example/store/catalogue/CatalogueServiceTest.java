@@ -6,6 +6,7 @@ import com.example.store.config.InvalidFieldException;
 import com.example.store.files.FileKind;
 import com.example.store.files.FileService;
 import com.example.store.files.LocalFileStorage;
+import com.example.store.files.TestPdfs;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,7 +19,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionSynchronizationUtils;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -31,7 +31,7 @@ import static org.mockito.Mockito.*;
 /** Service rules with the real file storage (in a temp folder) and a mocked database. */
 class CatalogueServiceTest {
 
-	static final byte[] PDF = "%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF".getBytes(StandardCharsets.US_ASCII);
+	static final byte[] PDF = TestPdfs.SIMPLE;
 
 	@TempDir
 	Path uploads;
@@ -127,14 +127,15 @@ class CatalogueServiceTest {
 	@Test
 	void replacingTheFileDeletesTheOldOneAfterCommit() throws Exception {
 		String oldUrl = upload(PDF);
-		String newUrl = upload("%PDF-1.4 a longer replacement file".getBytes(StandardCharsets.US_ASCII));
+		byte[] replacement = TestPdfs.catalogue("A longer replacement catalogue");
+		String newUrl = upload(replacement);
 		Catalogue c = catalogue(1, oldUrl, 1);
 		given(repo.findById(1L)).willReturn(Optional.of(c));
 
 		service.update(1, new CatalogueRequest("New title", newUrl));
 
 		assertThat(c.getFileUrl()).isEqualTo(newUrl);
-		assertThat(c.getFileSize()).isEqualTo(34);
+		assertThat(c.getFileSize()).isEqualTo(replacement.length);
 		assertThat(c.getTitle()).isEqualTo("New title");
 		assertThat(exists(oldUrl)).as("kept until the change is committed").isTrue();
 		commit();

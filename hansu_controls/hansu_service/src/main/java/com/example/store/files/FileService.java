@@ -61,6 +61,13 @@ public class FileService {
 			if (kind.maxImageSide() > 0) {
 				return storeShrunk(kind, file, in.readAllBytes(), type);
 			}
+			if (type == FileType.PDF) {
+				byte[] pdf = in.readAllBytes();
+				PdfCheck.check(pdf, kind); // no scripts or hidden files
+				String key = kind.folder() + "/" + UUID.randomUUID() + "." + type.extension();
+				storage.store(key, new ByteArrayInputStream(pdf));
+				return new StoredFile(URL_PREFIX + key, file.getOriginalFilename(), pdf.length, type.mediaType());
+			}
 			String key = kind.folder() + "/" + UUID.randomUUID() + "." + type.extension();
 			storage.store(key, in);
 			return new StoredFile(URL_PREFIX + key, file.getOriginalFilename(), file.getSize(), type.mediaType());
