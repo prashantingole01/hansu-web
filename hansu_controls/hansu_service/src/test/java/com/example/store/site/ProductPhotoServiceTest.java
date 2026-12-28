@@ -4,6 +4,7 @@ import com.example.store.config.InvalidFieldException;
 import com.example.store.files.FileKind;
 import com.example.store.files.FileService;
 import com.example.store.files.LocalFileStorage;
+import com.example.store.files.TestImages;
 import com.example.store.site.SiteDtos.AdminPhoto;
 import com.example.store.site.SiteDtos.GroupRequest;
 import com.example.store.site.SiteDtos.PhotoRequest;
@@ -33,7 +34,6 @@ import static org.mockito.Mockito.*;
 /** Tab and product photo rules with the real file storage (in a temp folder) and a mocked database. */
 class ProductPhotoServiceTest {
 
-	static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
 
 	@TempDir
 	Path uploads;
@@ -73,7 +73,7 @@ class ProductPhotoServiceTest {
 	}
 
 	String upload() throws Exception {
-		return files.store(FileKind.PRODUCT_PHOTO, new MockMultipartFile("file", "p.png", "image/png", PNG)).url();
+		return files.store(FileKind.PRODUCT_PHOTO, new MockMultipartFile("file", "p.png", "image/png", TestImages.SMALL_PNG)).url();
 	}
 
 	boolean exists(String url) {
