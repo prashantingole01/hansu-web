@@ -131,9 +131,11 @@ Rate limits for public traffic (decided 2026-12-28):
 
 Alerts for blocks and floods (decided 2026-12-28, goes with the quote's uptime monitoring):
 - `config/AttackCheck`, at `GET /actuator/attacks` (public, like `/actuator/health`): 200 `{"status":"CLEAR"}`, or 503
-  `{"status":"ATTACK", "lastSignInBlock", "lastRateLimit", "signInPausedUntil", "clearsAt"}` for 15 minutes after the
-  last wrong-password block or rate-limit refusal (any one counts, decided), and for as long as sign-in is paused. Times
-  are India time; addresses are never shown, only logged.
+  `{"status":"ATTACK"}` for 15 minutes after the last wrong-password block or rate-limit refusal (any one counts,
+  decided), and for as long as sign-in is paused. The public answer has no times (decided 2026-12-28: they would let an
+  attacker watch their attack work and time the next wave). With the admin password (`curl -u admin
+  https://<domain>/actuator/attacks`) it adds `lastSignInBlock`, `lastRateLimit`, `signInPausedUntil` and `clearsAt`, in
+  India time. Addresses are never shown, only logged.
 - The uptime monitor set up at go-live watches it next to `/actuator/health`, so its usual "down" alert says blocks or
   floods are happening (decided: no email from the app). It is not part of `/actuator/health`, which stays UP during
   an attack. `management.endpoints.web.exposure.include=health,attacks`: nothing else under `/actuator` is exposed.
