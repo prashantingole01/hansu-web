@@ -94,6 +94,12 @@ Admin sign-in (decided 2026-12-24):
   clears the count; requests without a password (the website) are never blocked; each block is logged as a warning.
   `server.forward-headers-strategy=native` makes the app count the visitor's own address behind an HTTPS web server
   (Caddy or nginx) at go-live; without it everyone would share one address and one bot would block the real admin.
+- Inactivity sign-out (decided 2026-12-28, part of "secure sign-in"): after 30 minutes without mouse, keyboard or touch
+  activity (an upload's progress counts too), an admin tab forgets the password and shows the sign-in page with "You
+  were signed out after 30 minutes without activity. Please sign in again." A minute before, a notice at the top offers
+  "Stay signed in". `admin/IdleSignOut.tsx`, with the clock in `admin/api.ts` (`IDLE_MINUTES`). Each tab keeps its own
+  clock in sessionStorage, and a reload after 30 idle minutes doesn't sign back in. It runs only in the browser: HTTP
+  Basic keeps no session on the server that could expire.
 - On `unpaid-extras`, the change-password screen at `/admin/password` (linked in the admin menu) asks for the
   current password; the new one must differ from the current one and meet the same `PasswordRules` as the first
   password (f666282 on `unpaid-extras`; bring it along when the screen goes to `main`).
@@ -124,7 +130,9 @@ Still to do:
   official ISO badge files (replaced in `public/badges/`, not through admin).
 - Go-live: the Mumbai server, HTTPS on their domain, daily backups, uptime monitoring, Google Search Console.
 - Deliverables: admin guide (PDF, mention the limits: 10 tabs, 30 products per tab, 30 catalogues; product photos are
-  made smaller automatically, to 800 px; the password rule; the public rate limits and their message; the 15-minute block after 5 wrong passwords), recorded one-hour training, hosting and domain in the client's name.
+  made smaller automatically, to 800 px; the password rule; the public rate limits and their message; the 15-minute
+  block after 5 wrong passwords; the sign-out after 30 minutes without activity), recorded one-hour training, hosting
+  and domain in the client's name.
 - Don't start About Us or its admin screens (not paid).
 
 ### Phase 1 scope in full
