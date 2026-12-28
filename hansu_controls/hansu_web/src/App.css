@@ -596,7 +596,33 @@ textarea.input {
   border: 1px solid rgba(217, 119, 6, 0.35);
   color: #92400e;
 }
-.login-card .form-alert {
+.login-card .form-alert,
+.login-card .form-note {
+  margin: 0;
+}
+
+/* The minute before the idle sign-out: fixed, so it shows however far the page is scrolled. */
+.idle-warning {
+  position: fixed;
+  top: 12px;
+  left: 16px;
+  right: 16px;
+  z-index: 50;
+  width: fit-content;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  color: #92400e;
+  font-size: 14px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+.idle-warning p {
   margin: 0;
 }
 

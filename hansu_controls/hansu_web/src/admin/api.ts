@@ -11,10 +11,21 @@ interface Session {
   header: string
 }
 
-// Kept in sessionStorage so a reload doesn't sign you out; it is cleared when the tab closes.
+// Kept in sessionStorage so a reload doesn't sign you out; it is cleared when the tab closes, on Sign out, and after
+// IDLE_MINUTES without activity (see IdleSignOut). Each tab keeps its own copy and its own clock.
 const STORAGE_KEY = 'hansu.admin.session'
+const ACTIVE_KEY = 'hansu.admin.lastActive'
+export const IDLE_MINUTES = 30
+const IDLE_LIMIT_MS = IDLE_MINUTES * 60_000
+/** How long before the idle sign-out the warning shows. */
+export const IDLE_WARNING_MS = 60_000
+
 const listeners = new Set<() => void>()
+let lastActive = readLastActive()
 let session: Session | null = readStored()
+let signOutNotice: string | null = null
+// A reload after a long break doesn't bring the session back.
+signOutIfIdle()
 
 function readStored(): Session | null {
   try {
@@ -25,11 +36,60 @@ function readStored(): Session | null {
   }
 }
 
+function readLastActive(): number {
+  try {
+    const stored = Number(sessionStorage.getItem(ACTIVE_KEY))
+    if (stored > 0) return stored
+  } catch {
+    /* storage blocked: there is no session to keep either */
+  }
+  return Date.now()
+}
+
 function setSession(next: Session | null) {
   session = next
-  if (next) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-  else sessionStorage.removeItem(STORAGE_KEY)
+  if (next) {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    signOutNotice = null
+    markActive(Date.now())
+  } else {
+    sessionStorage.removeItem(STORAGE_KEY)
+    sessionStorage.removeItem(ACTIVE_KEY)
+  }
   listeners.forEach((l) => l())
+}
+
+function markActive(now: number) {
+  lastActive = now
+  sessionStorage.setItem(ACTIVE_KEY, String(now))
+}
+
+/** Milliseconds left before the idle sign-out (0 once it is due). */
+export function idleTimeLeft(now = Date.now()): number {
+  return Math.max(0, lastActive + IDLE_LIMIT_MS - now)
+}
+
+/** Signs out when the admin has been idle for IDLE_MINUTES; true if it did. */
+export function signOutIfIdle(now = Date.now()): boolean {
+  if (!session || idleTimeLeft(now) > 0) return false
+  signOutNotice = `You were signed out after ${IDLE_MINUTES} minutes without activity. Please sign in again.`
+  setSession(null)
+  return true
+}
+
+/**
+ * The admin moved the mouse, typed, or an upload made progress: restarts the idle clock. Checks first, so the first
+ * mouse move after the computer wakes from sleep can't keep a session that has already run out.
+ */
+export function noteActivity() {
+  const now = Date.now()
+  if (signOutIfIdle(now)) return
+  if (now - lastActive >= 1000) markActive(now) // mouse moves come many times a second
+}
+
+/** Why the admin was signed out, for the sign-in page; null after a normal Sign out. */
+export function getSignOutNotice(): string | null {
+  return signOutNotice
 }
 
 export function useSession(): Session | null {
@@ -56,6 +116,7 @@ export async function signIn(username: string, password: string): Promise<void> 
 }
 
 export function signOut() {
+  signOutNotice = null
   setSession(null)
 }
 
@@ -89,6 +150,7 @@ async function request<T>(path: string, init: RequestInit = {}, useSession = tru
   headers.set('Accept', 'application/json')
   // Makes Spring Security answer 401 without a Basic challenge, so the browser shows no login popup.
   headers.set('X-Requested-With', 'XMLHttpRequest')
+  if (useSession && signOutIfIdle()) throw new ApiError(401, getSignOutNotice()!)
   if (useSession && session) headers.set('Authorization', session.header)
 
   const res = await fetch(path, { ...init, headers })
@@ -371,7 +433,10 @@ export function uploadFile(kind: FileKind, file: File, onProgress: (fraction: nu
     xhr.setRequestHeader('Accept', 'application/json')
     xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest')
     if (session) xhr.setRequestHeader('Authorization', session.header)
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total)
+    xhr.upload.onprogress = (e) => {
+      noteActivity() // a long upload is the admin still working
+      if (e.lengthComputable) onProgress(e.loaded / e.total)
+    }
 
     xhr.onload = () => {
       let body: { detail?: string; errors?: Record<string, string> } | UploadedFile | null = null

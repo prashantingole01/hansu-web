@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { paths, type AdminRoute } from '../router'
 import { usePageTitle } from '../pageTitle'
-import { signIn, signOut, useSession } from './api'
+import { getSignOutNotice, signIn, signOut, useSession } from './api'
+import IdleSignOut from './IdleSignOut'
 import CatalogueListPage from './CatalogueListPage'
 import CatalogueFormPage from './CatalogueFormPage'
 import CompanyFormPage from './CompanyFormPage'
@@ -65,6 +66,7 @@ function AdminShell({ username, route, children }: { username: string; route: Ad
           </nav>
         </div>
       </div>
+      <IdleSignOut />
       {children}
     </>
   )
@@ -75,6 +77,7 @@ function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const notice = getSignOutNotice()
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -93,7 +96,7 @@ function LoginPage() {
       <form className="card login-card" onSubmit={submit}>
         <p className="eyebrow">Hansu Controls admin</p>
         <h1>Sign in</h1>
-        {error && <p className="form-alert" role="alert">{error}</p>}
+        {error ? <p className="form-alert" role="alert">{error}</p> : notice && <p className="form-note">{notice}</p>}
         <label className="field">
           <span className="field-label">Username</span>
           <input className="input" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
