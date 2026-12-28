@@ -115,6 +115,14 @@ Rate limits for public traffic (decided 2026-12-28):
   warning at most every 10 minutes per address. Behind the HTTPS web server it counts each visitor's own address
   (`server.forward-headers-strategy=native`), like the lockout.
 
+Alerts for blocks and floods (decided 2026-12-28, goes with the quote's uptime monitoring):
+- `config/AttackCheck`, at `GET /actuator/attacks` (public, like `/actuator/health`): 200 `{"status":"CLEAR"}`, or 503
+  `{"status":"ATTACK", "lastSignInBlock", "lastRateLimit", "clearsAt"}` for 15 minutes after the last wrong-password
+  block or rate-limit refusal (any one counts, decided). Times are India time; addresses are never shown, only logged.
+- The uptime monitor set up at go-live watches it next to `/actuator/health`, so its usual "down" alert says blocks or
+  floods are happening (decided: no email from the app). It is not part of `/actuator/health`, which stays UP during
+  an attack. `management.endpoints.web.exposure.include=health,attacks`: nothing else under `/actuator` is exposed.
+
 Clean page addresses:
 - `src/router.ts` uses the History API: `/catalogues`, `/admin/photos/3`, no `#/` (the site was never live with
   `#/` addresses, so nothing redirects them). An unknown address shows a "Page not found" page (with a noindex tag).
@@ -128,11 +136,12 @@ Still to do:
   original product photos (the current ones are cut from their product sheet and enlarged), photos for the two
   products that only have dimension drawings (WP Start Stop PB Station, FRP PB Station with Ammeter), and the
   official ISO badge files (replaced in `public/badges/`, not through admin).
-- Go-live: the Mumbai server, HTTPS on their domain, daily backups, uptime monitoring, Google Search Console.
+- Go-live: the Mumbai server, HTTPS on their domain, daily backups, uptime monitoring (two monitors: `/actuator/health`
+  for the site, `/actuator/attacks` for blocks and floods), Google Search Console.
 - Deliverables: admin guide (PDF, mention the limits: 10 tabs, 30 products per tab, 30 catalogues; product photos are
   made smaller automatically, to 800 px; the password rule; the public rate limits and their message; the 15-minute
-  block after 5 wrong passwords; the sign-out after 30 minutes without activity), recorded one-hour training, hosting
-  and domain in the client's name.
+  block after 5 wrong passwords; the sign-out after 30 minutes without activity; what an attack alert means and what
+  to do), recorded one-hour training, hosting and domain in the client's name.
 - Don't start About Us or its admin screens (not paid).
 
 ### Phase 1 scope in full
@@ -176,7 +185,8 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
     `GET /api/admin/account` and `PUT /api/admin/account/password`
   - `config/`: security (HTTP Basic on `/api/admin/**`, users from `account/`, the wrong-password lockout in
     `SignInLockout` and `SignInLockoutFilter`, the security headers, the public rate limits in `RateLimiter` and
-    `RateLimitFilter`), API error handling, serving the built website (`WebsiteConfig`)
+    `RateLimitFilter`, the uptime monitor's attack check `AttackCheck`), API error handling, serving the built website
+    (`WebsiteConfig`)
   - On `unpaid-extras` only: `product/` (the product catalogue API) and the datasheet and drawing upload kinds
   - `db/migration/V1`–`V3` create the product tables. They stay on `main` too (Flyway's history can't lose them),
     unused there.
@@ -234,7 +244,10 @@ Frontend (from `hansu_web/`):
   the database.
 - Test classes with the same setup share one Spring context, and so one `SignInLockout` and one `RateLimiter`: a test
   that sends wrong passwords, or hundreds of requests, should use its own remote address (`SignInLockoutWebTest` and
-  `RateLimitWebTest` do), or it blocks 127.0.0.1 for the rest.
+  `RateLimitWebTest` do), or it blocks 127.0.0.1 for the rest. `RateLimitWebTest` also runs its `RateLimiter` on a
+  clock that doesn't move (`@TestBean`), since on the real clock a slow moment refills a request and breaks exact counts.
+- `/actuator/attacks` answers 503 while blocks or floods are recent. Never use it as a server health check (a load
+  balancer or restart script would take the site down during an attack): that is `/actuator/health`.
 - Locally, 5 wrong passwords on the admin sign-in block you for 15 minutes too; restarting the backend clears it.
 - Every response but stored files and catalogue PDFs carries a Content-Security-Policy (decided 2026-12-28,
   `SecurityConfig.CONTENT_SECURITY_POLICY`): scripts, styles, fonts, images and API calls only from the site itself,

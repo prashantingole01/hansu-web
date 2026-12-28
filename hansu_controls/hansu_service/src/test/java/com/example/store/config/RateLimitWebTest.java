@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -18,8 +19,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
- * The rate limit in the real security chain. The same setup as WebsiteConfigTest, so the same Spring context and
- * RateLimiter: each test uses its own address, or 600 requests would block 127.0.0.1 for the other tests.
+ * The rate limit in the real security chain. Its RateLimiter runs on a clock that doesn't move, so nothing refills
+ * between requests and the counts are exact (on the real clock a slow moment let a refused address back in). That
+ * gives this class its own Spring context; it still uses its own addresses, in case more tests join it.
  */
 @WebMvcTest(SiteController.class)
 @Import({SecurityConfig.class, TestAdminUser.class})
@@ -28,6 +30,13 @@ class RateLimitWebTest {
 
 	@Autowired
 	MockMvc mvc;
+
+	@TestBean
+	RateLimiter rateLimiter;
+
+	static RateLimiter rateLimiter() {
+		return new RateLimiter(new SignInLockoutTest.TestClock());
+	}
 
 	@MockitoBean
 	CompanyService company;
@@ -45,12 +54,11 @@ class RateLimitWebTest {
 	@Test
 	void aFloodFromOneAddressIsRefusedWithTheSecurityHeaders() throws Exception {
 		String bot = "198.51.100.61";
-		// The real clock keeps refilling (10 a second) while the requests go out, so count until the first refusal.
 		int answered = 0;
 		while (answered < 2000 && mvc.perform(from(bot, get("/catalogues"))).andReturn().getResponse().getStatus() == 200) {
 			answered++;
 		}
-		assertThat(answered).isBetween(RateLimiter.REQUESTS_PER_MINUTE, 1999);
+		assertThat(answered).isEqualTo(RateLimiter.REQUESTS_PER_MINUTE);
 
 		mvc.perform(from(bot, get("/catalogues")))
 				.andExpect(status().isTooManyRequests())

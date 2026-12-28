@@ -35,6 +35,20 @@ class RateLimiterTest {
 	}
 
 	@Test
+	void theLastRefusalIsRemembered() {
+		allowed("203.0.113.1", 600);
+		assertThat(limiter.lastRefusal()).as("600 requests are all allowed").isEmpty();
+
+		limiter.request("203.0.113.1");
+		assertThat(limiter.lastRefusal()).contains(clock.instant());
+
+		clock.advance(Duration.ofMinutes(20));
+		limiter.downloaded("203.0.113.2", 501 * MB);
+		limiter.downloadWait("203.0.113.2");
+		assertThat(limiter.lastRefusal()).as("a refused download counts too").contains(clock.instant());
+	}
+
+	@Test
 	void theAllowanceRefillsSteadily() {
 		allowed("203.0.113.1", 600);
 
