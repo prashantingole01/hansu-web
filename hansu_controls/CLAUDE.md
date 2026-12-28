@@ -157,7 +157,8 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
     (`PasswordRules`, with `resources/com/example/store/account/common-passwords.txt`). On `unpaid-extras` also
     `GET /api/admin/account` and `PUT /api/admin/account/password`
   - `config/`: security (HTTP Basic on `/api/admin/**`, users from `account/`, the wrong-password lockout in
-    `SignInLockout` and `SignInLockoutFilter`), API error handling, serving the built website (`WebsiteConfig`)
+    `SignInLockout` and `SignInLockoutFilter`, the security headers), API error handling, serving the built website
+    (`WebsiteConfig`)
   - On `unpaid-extras` only: `product/` (the product catalogue API) and the datasheet and drawing upload kinds
   - `db/migration/V1`–`V3` create the product tables. They stay on `main` too (Flyway's history can't lose them),
     unused there.
@@ -215,3 +216,11 @@ Frontend (from `hansu_web/`):
 - Test classes with the same setup share one Spring context, and so one `SignInLockout`: a test that sends wrong
   passwords should use its own remote address (`SignInLockoutWebTest` does), or 5 of them block 127.0.0.1 for the rest.
 - Locally, 5 wrong passwords on the admin sign-in block you for 15 minutes too; restarting the backend clears it.
+- Every response but stored files and catalogue PDFs carries a Content-Security-Policy (decided 2026-12-28,
+  `SecurityConfig.CONTENT_SECURITY_POLICY`): scripts, styles, fonts, images and API calls only from the site itself,
+  no inline scripts. Anything from another site (analytics, a map embed, a font CDN) or an inline script is blocked
+  until the policy allows it. Vite's dev server doesn't send it: check such changes with the jar (`-Pwebsite`).
+  PDFs are left out because `object-src 'none'` can stop Chrome's viewer from showing them. Referrer-Policy is
+  `strict-origin-when-cross-origin`.
+- `pom.xml` pins Tomcat 11.0.30 (`tomcat.version`; Spring Boot 4.2.0 brings 11.0.27, with CVE-2026-118028). Remove the
+  pin when moving to Spring Boot 4.2.1 or later, which brings 11.0.30 itself.
