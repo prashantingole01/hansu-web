@@ -631,8 +631,12 @@ textarea.input {
   .catalogue-admin-table td.position {
     display: none;
   }
-  /* Phones: the menu goes on its own line under the brand. */
+  /* Phones: the menu goes on its own line under the brand, and wraps when it is wider than the screen. */
   .admin-bar-inner {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .admin-nav {
     flex-wrap: wrap;
     row-gap: 6px;
   }
