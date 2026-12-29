@@ -3,8 +3,9 @@
 #
 # Install:
 #   sudo install -m 750 backup.sh /opt/hansu/backup.sh
-#   sudo crontab -e, and add (2:30 at night; BACKUP_REMOTE as set up with rclone, see below):
-#     30 2 * * * BACKUP_REMOTE=hansu-backup:hansu-backups /opt/hansu/backup.sh >> /var/log/hansu-backup.log 2>&1
+#   sudo crontab -e, and add (2:30 at night; BACKUP_REMOTE as set up with rclone, see below; its messages go in the
+#   day's file in /var/log/hansu/backup, next to the other logs filed by daily-logs.sh):
+#     30 2 * * * BACKUP_REMOTE=hansu-backup:hansu-backups /opt/hansu/backup.sh >> /var/log/hansu/backup/$(date +\%F).log 2>&1
 # It runs as root: on Ubuntu, root signs in to MySQL without a password.
 #
 # On the server it keeps 30 days of database copies in /var/backups/hansu. Copies on the server don't help if the

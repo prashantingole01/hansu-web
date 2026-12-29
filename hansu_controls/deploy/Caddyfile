@@ -10,6 +10,17 @@ example.com {
 	reverse_proxy 127.0.0.1:8080
 	# Smaller pages, scripts and data for phones. Caddy leaves PDFs and images as they are.
 	encode zstd gzip
+	# Every visitor request (time, address, page, answer, user agent) goes to Caddy's journal, and daily-logs.sh files
+	# it by day in /var/log/hansu/caddy. Caddy blanks passwords and cookies in it by default.
+	log {
+		format filter {
+			wrap json {
+				time_format iso8601
+				time_local
+			}
+			resp_headers delete
+		}
+	}
 }
 
 www.example.com {

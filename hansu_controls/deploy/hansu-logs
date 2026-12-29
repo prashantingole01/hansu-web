@@ -1,0 +1,291 @@
+#!/bin/bash
+# hansu-logs: one command to read the website's logs, for any day or today, from any source (decided 2026-12-29).
+#
+#   hansu-logs show <app|caddy|backup|mysql> [day]  one source for one day (default today); Caddy as short lines
+#   hansu-logs follow [app|caddy|mysql]             live, as it happens (default: the app and Caddy together)
+#   hansu-logs visitor <address> [days]             one visitor's requests, and app lines about them (default 7 days)
+#   hansu-logs admin [days]                         what the admin changed (default 30 days)
+#   hansu-logs problems [day]                       warnings and errors from all four sources (default today)
+#   hansu-logs summary [day]                        one line for the day: visitors, errors, attacks, changes, backup
+#   hansu-logs history [days]                       the summary lines of the last days (default 30)
+#   hansu-logs check                                checks this server's log and backup setup (run with sudo)
+# A day is 2026-12-28, today or yesterday. "show caddy <day> --raw" prints Caddy's lines in full (JSON).
+#
+# It reads the files daily-logs.sh files in /var/log/hansu (compressed or not), and for today, or a day not filed yet,
+# the journal and MySQL's error log, so every day is read the same way.
+#
+# Install (README.md, step 11): sudo apt install -y jq && sudo install -m 755 hansu-logs /usr/local/bin/hansu-logs
+# Reading needs root or the adm group (Ubuntu's ubuntu user is in it); check needs sudo.
+set -euo pipefail
+shopt -s inherit_errexit
+
+# Where things are on the server; each can be overridden, which is how it is tested on a laptop.
+LOG_DIR=${LOG_DIR:-/var/log/hansu}
+APP_UNIT=${APP_UNIT:-hansu}
+CADDY_UNIT=${CADDY_UNIT:-caddy}
+MYSQL_UNIT=${MYSQL_UNIT:-mysql}
+MYSQL_ERROR_LOG=${MYSQL_ERROR_LOG:-/var/log/mysql/error.log}
+BACKUP_DIR=${BACKUP_DIR:-/var/backups/hansu}
+ENV_FILE=${ENV_FILE:-/etc/hansu/hansu.env}
+CADDYFILE=${CADDYFILE:-/etc/caddy/Caddyfile}
+JOURNALD_CONF_DIR=${JOURNALD_CONF_DIR:-/etc/systemd/journald.conf.d}
+JOURNALCTL=${JOURNALCTL:-journalctl}
+SYSTEMCTL=${SYSTEMCTL:-systemctl}
+CRONTAB_LIST=${CRONTAB_LIST:-crontab -l}
+MYSQL_QUERY=${MYSQL_QUERY:-mysql -N -B -e}
+TIMEZONE_QUERY=${TIMEZONE_QUERY:-timedatectl show -p Timezone --value}
+
+die() {
+	echo "hansu-logs: $*" >&2
+	exit 2
+}
+
+today=$(date +%F)
+
+day_of() {
+	case "${1:-today}" in
+		today) echo "$today" ;;
+		yesterday) date -d yesterday +%F ;;
+		[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) date -d "$1" +%F > /dev/null 2>&1 || die "no such date: $1"; echo "$1" ;;
+		*) die "a day is YYYY-MM-DD, today or yesterday, not \"$1\"" ;;
+	esac
+}
+
+days_of() {
+	[[ "${1:-}" =~ ^[0-9]+$ ]] && [ "$1" -ge 1 ] || die "days must be a number of days, like 7, not \"${1:-}\""
+	echo "$1"
+}
+
+# The last N days, oldest first, ending today.
+last_days() {
+	for ((i = $1 - 1; i >= 0; i--)); do date -d "$today - $i days" +%F; done
+}
+
+# A journal entry as a line: as the program wrote it (the app's and Caddy's lines carry their own India time), except
+# systemd's own lines about the service (started, stopped, crashed), which get their time added.
+JOURNAL_LINE='(.MESSAGE | if type == "array" then implode else . end) as $m
+	| if (.SYSLOG_IDENTIFIER // "") == "systemd"
+	  then (.__REALTIME_TIMESTAMP | tonumber / 1000000 | strflocaltime("%Y-%m-%dT%H:%M:%S%z")) + "  systemd: " + $m
+	  else $m end'
+journal_day() {
+	$JOURNALCTL -u "$1" --since "$2 00:00:00" --until "$(date -d "$2 + 1 day" +%F) 00:00:00" -o json --no-pager -q | jq -r "$JOURNAL_LINE"
+}
+
+# MySQL's lines for a day; a line without a time stamp belongs to the line above it.
+mysql_day() {
+	for f in "$MYSQL_ERROR_LOG.1.gz" "$MYSQL_ERROR_LOG.1" "$MYSQL_ERROR_LOG"; do
+		if [ -r "$f" ]; then zcat -f "$f"; fi
+	done | awk -v day="$1" '/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/ { current = substr($0, 1, 10) } current == day'
+}
+
+# Every line of one source for one day: the filed file if there is one, otherwise the journal or MySQL's own log.
+raw_day() {
+	local source=$1 day=$2 file="$LOG_DIR/$1/$2.log"
+	if [ "$day" != "$today" ] || [ "$source" = backup ]; then
+		if [ -r "$file" ]; then cat "$file"; return; fi
+		if [ -r "$file.gz" ]; then zcat "$file.gz"; return; fi
+	fi
+	case $source in
+		app) journal_day "$APP_UNIT" "$day" ;;
+		caddy) journal_day "$CADDY_UNIT" "$day" ;;
+		mysql) mysql_day "$day" ;;
+		backup) ;;
+	esac
+}
+
+# Caddy's JSON lines as short lines: date time, address, method, page, answer, size, time taken, user agent. Other
+# lines (the app's, in "follow") pass through as they are.
+short() {
+	jq -Rr --unbuffered '
+		def when: if type == "number" then strflocaltime("%Y-%m-%d %H:%M:%S") else tostring | .[0:10] + " " + .[11:19] end;
+		(fromjson? // null) as $j
+		| if $j == null then .
+		  elif $j.msg == "handled request" then
+		    [($j.ts | when), $j.request.client_ip, $j.request.method, $j.request.uri,
+		     ($j.status | tostring), (($j.size | tostring) + "B"), ((($j.duration // 0) * 1000 | floor | tostring) + "ms"),
+		     (($j.request.headers["User-Agent"] // ["-"])[0][0:70])] | join("  ")
+		  else [($j.ts | when), ($j.level // ""), ($j.logger // ""), ($j.msg // ""),
+		        ($j.error // "")] | join("  ")
+		  end'
+}
+
+# Caddy's request lines only, as JSON, for counting and filtering.
+requests() {
+	jq -Rc 'fromjson? | select(.msg == "handled request")'
+}
+
+section() {
+	local title=$1 body
+	body=$(cat)
+	echo "== $title =="
+	if [ -n "$body" ]; then echo "$body"; else echo "(none)"; fi
+}
+
+cmd_show() {
+	local source=${1:-} day raw=no
+	case $source in app | caddy | backup | mysql) ;; *) die "show what? app, caddy, backup or mysql" ;; esac
+	shift
+	if [ "${1:-}" = --raw ]; then raw=yes; shift; fi
+	day=$(day_of "${1:-today}")
+	if [ "${2:-}" = --raw ]; then raw=yes; fi
+	if [ "$source" = caddy ] && [ $raw = no ]; then raw_day caddy "$day" | short; else raw_day "$source" "$day"; fi
+}
+
+cmd_follow() {
+	case "${1:-both}" in
+		both) $JOURNALCTL -u "$APP_UNIT" -u "$CADDY_UNIT" -f -o json -n 20 --no-pager | jq --unbuffered -r "$JOURNAL_LINE" | short ;;
+		app) $JOURNALCTL -u "$APP_UNIT" -f -o json -n 20 --no-pager | jq --unbuffered -r "$JOURNAL_LINE" ;;
+		caddy) $JOURNALCTL -u "$CADDY_UNIT" -f -o json -n 20 --no-pager | jq --unbuffered -r "$JOURNAL_LINE" | short ;;
+		mysql) tail -n 20 -F "$MYSQL_ERROR_LOG" ;;
+		*) die "follow what? app, caddy or mysql (or nothing, for the app and Caddy together)" ;;
+	esac
+}
+
+cmd_visitor() {
+	local address=${1:-} days d lines
+	[[ "$address" =~ ^[0-9a-fA-F.:]+$ ]] || die "visitor needs an IP address, like 203.0.113.5"
+	days=$(days_of "${2:-7}")
+	for d in $(last_days "$days"); do
+		lines=$({ raw_day caddy "$d" | jq -Rc --arg ip "$address" 'fromjson? | select(.msg == "handled request" and .request.client_ip == $ip)' | short
+			raw_day app "$d" | grep -F -- "$address" || true; } | sort -s -t $'\x01' -k1.12,1.19)
+		if [ -n "$lines" ]; then echo "== $d =="; echo "$lines"; fi
+	done
+}
+
+cmd_admin() {
+	local days d
+	days=$(days_of "${1:-30}")
+	for d in $(last_days "$days"); do raw_day app "$d" | grep "Admin change by" || true; done
+}
+
+cmd_problems() {
+	local day
+	day=$(day_of "${1:-today}")
+	echo "Problems on $day"
+	# A warning or error line, and the lines under it that have no time stamp of their own (the start of a stack trace).
+	raw_day app "$day" | awk '
+		/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/ { shown = ($0 ~ / (WARN|ERROR) /); extra = 0; if (shown) print; next }
+		shown && extra < 3 && ($0 ~ /^[ \t]/ || $0 ~ /^Caused by/ || $0 ~ /^[A-Za-z0-9_.$]+(Exception|Error)/) { print "    " $0; extra++; next }
+		{ shown = 0 }' | section "app: warnings and errors"
+	{ raw_day app "$day"; raw_day caddy "$day"; } | grep "  systemd: " | sort -s -k1,1 | section "app and Caddy: started, stopped or crashed"
+	raw_day caddy "$day" | requests | jq -c 'select(.status >= 500)' | short | section "caddy: server errors (5xx)"
+	raw_day caddy "$day" | requests | jq -r 'select(.status == 429) | .request.client_ip' | sort | uniq -c | sort -rn |
+		awk '{ print $2 ": " $1 " refused requests" }' | section "caddy: addresses refused with 429 (rate limit or sign-in block)"
+	raw_day mysql "$day" | awk '
+		/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/ { shown = ($0 ~ /\[(ERROR|Warning)\]/); if (shown) print; next }
+		shown { print }' | section "mysql: errors and warnings"
+	if [ -n "$(raw_day backup "$day")" ]; then
+		raw_day backup "$day" | grep -v "backup done: .*copied to" | section "backup: anything but a clean run"
+	else
+		echo "no backup log for $day" | section "backup: anything but a clean run"
+	fi
+}
+
+# One line about the day, for the morning glance (daily-logs.sh keeps one per day in summary.log). Counts only, no
+# addresses, so the summary can be kept longer than the logs.
+cmd_summary() {
+	local day caddy app mysql backup_log backup dump free
+	day=$(day_of "${1:-today}")
+	caddy=$(raw_day caddy "$day" | requests | jq -rs '
+		"visitors \(map(.request.client_ip) | unique | length), requests \(length) (404: \(map(select(.status == 404)) | length), "
+		+ "429: \(map(select(.status == 429)) | length) from \(map(select(.status == 429) | .request.client_ip) | unique | length) "
+		+ "address(es), 5xx: \(map(select(.status >= 500)) | length))"')
+	app=$(raw_day app "$day" | awk '
+		/Admin change by/ { changes++ } / WARN / { warn++ } / ERROR / { err++ } /  systemd: Started / { starts++ }
+		/Blocked .* from admin sign-in/ { blocks++ } /Paused admin sign-in/ { pauses++ } /Rate limit: / { floods++ } /Refused a .* PDF/ { pdfs++ }
+		END { printf "admin changes %d | app: %d warnings, %d errors, started %d time(s) (blocks %d, pauses %d, floods %d, refused PDFs %d)",
+			changes, warn, err, starts, blocks, pauses, floods, pdfs }')
+	mysql=$(raw_day mysql "$day" | grep -c '\[ERROR\]' || true)
+	backup_log=$(raw_day backup "$day")
+	if [ -z "$backup_log" ]; then backup="NO BACKUP LOG"
+	elif grep -q "backup done: .*copied to" <<< "$backup_log"; then backup="ok, copied off the server"
+	elif grep -q "backup done" <<< "$backup_log"; then backup="done, but NOTHING LEFT THE SERVER"
+	else backup="FAILED (hansu-logs show backup $day)"; fi
+	dump="$BACKUP_DIR/db-$day.sql.gz"
+	if [ -r "$dump" ]; then backup="$backup, database copy $(( ($(stat -c %s "$dump") + 1023) / 1024 )) KB"; fi
+	free=$(df -P / | awk 'NR == 2 { sub("%", "", $5); print 100 - $5 }')
+	echo "$day | $caddy | $app | mysql: ${mysql:-0} errors | backup: $backup | disk ${free}% free"
+}
+
+cmd_history() {
+	local days
+	days=$(days_of "${1:-30}")
+	[ -r "$LOG_DIR/summary.log" ] || die "no summary yet: daily-logs.sh writes one line each night"
+	tail -n "$days" "$LOG_DIR/summary.log"
+}
+
+cmd_check() {
+	[ "$(id -u)" = 0 ] || [ -n "${CHECK_AS_USER:-}" ] || die "check needs sudo: sudo hansu-logs check"
+	local failed=0 warned=0 yesterday d line value newest age
+	yesterday=$(date -d yesterday +%F)
+	ok() { echo "✓ $1"; }
+	bad() { echo "✗ $1 (fix: $2)"; failed=$((failed + 1)); }
+	warn() { echo "! $1 ($2)"; warned=$((warned + 1)); }
+
+	if command -v jq > /dev/null; then ok "jq is installed"; else bad "jq is missing" "sudo apt install -y jq"; fi
+	for d in "$APP_UNIT" "$CADDY_UNIT" "$MYSQL_UNIT"; do
+		if $SYSTEMCTL is-active --quiet "$d"; then ok "$d is running"; else bad "$d isn't running" "sudo systemctl status $d"; fi
+	done
+	for d in "$LOG_DIR" "$LOG_DIR"/{app,caddy,backup,mysql}; do
+		if [ ! -d "$d" ]; then bad "$d is missing" "README.md step 11"
+		elif [ "$(stat -c '%U:%G %a' "$d")" = "root:adm 750" ]; then ok "$d (root:adm, 750)"
+		else bad "$d is $(stat -c '%U:%G %a' "$d"), should be root:adm 750" "sudo chown root:adm $d && sudo chmod 750 $d"; fi
+	done
+	line=$($CRONTAB_LIST 2> /dev/null || true)
+	if grep -q "daily-logs.sh" <<< "$line"; then ok "the nightly log filing is in root's crontab"
+	else bad "daily-logs.sh isn't in root's crontab" "sudo crontab -e, the line in daily-logs.sh's first lines"; fi
+	if grep -q "backup.sh" <<< "$line"; then
+		ok "the nightly backup is in root's crontab"
+		if grep "backup.sh" <<< "$line" | grep -q "BACKUP_REMOTE="; then ok "the backup copies off the server (BACKUP_REMOTE)"
+		else warn "the backup has no BACKUP_REMOTE" "copies stay on this server: README.md step 13"; fi
+	else bad "backup.sh isn't in root's crontab" "sudo crontab -e, the line in backup.sh's first lines"; fi
+	value=$(cat "$JOURNALD_CONF_DIR"/*.conf 2> /dev/null | sed -n 's/^MaxRetentionSec=//p' | tail -1)
+	if [ -n "$value" ]; then ok "the journal keeps logs for at most $value"
+	else bad "the journal keeps logs with no time limit (it holds the visitor log too)" "README.md step 11"; fi
+	value=$($MYSQL_QUERY 'SELECT @@log_timestamps' 2> /dev/null || true)
+	if [ "$value" = SYSTEM ]; then ok "MySQL writes India time"
+	else bad "MySQL writes ${value:-unknown} time, so its days don't match the others" "README.md step 11"; fi
+	value=$($TIMEZONE_QUERY 2> /dev/null || true)
+	if [ "$value" = Asia/Kolkata ]; then ok "the server's time zone is Asia/Kolkata"
+	else bad "the server's time zone is ${value:-unknown}" "sudo timedatectl set-timezone Asia/Kolkata"; fi
+	for d in app caddy mysql backup; do
+		if [ -e "$LOG_DIR/$d/$yesterday.log" ] || [ -e "$LOG_DIR/$d/$yesterday.log.gz" ]; then ok "$d: yesterday ($yesterday) is filed"
+		elif [ "$d" = backup ]; then bad "backup: no log for yesterday ($yesterday), so it didn't run" "the backup.sh line in sudo crontab -l"
+		else bad "$d: no file for yesterday ($yesterday)" "journalctl -t hansu-logs; sudo /opt/hansu/daily-logs.sh $yesterday"; fi
+	done
+	newest=$(ls -t "$BACKUP_DIR"/db-*.sql.gz 2> /dev/null | head -1 || true)
+	if [ -z "$newest" ]; then bad "no database copy in $BACKUP_DIR" "sudo /opt/hansu/backup.sh"
+	else
+		age=$(( ($(date +%s) - $(stat -c %Y "$newest")) / 3600 ))
+		if [ "$age" -le 26 ] && [ "$(stat -c %s "$newest")" -ge 1024 ]; then ok "last database copy $(basename "$newest"), $age h old"
+		else bad "last database copy $(basename "$newest") is $age h old or under 1 KB" "hansu-logs show backup"; fi
+	fi
+	value=$(df -P / | awk 'NR == 2 { sub("%", "", $5); print 100 - $5 }')
+	if [ "$value" -ge 20 ]; then ok "disk ${value}% free"; else bad "disk only ${value}% free" "sudo du -sh /var/log/hansu $BACKUP_DIR /var/lib/hansu"; fi
+	if [ -r "$ENV_FILE" ]; then
+		if [ "$(stat -c %a "$ENV_FILE")" = 640 ]; then ok "$ENV_FILE is readable by root and hansu only"
+		else bad "$ENV_FILE is mode $(stat -c %a "$ENV_FILE")" "sudo chmod 640 $ENV_FILE"; fi
+		if grep -q '^ADMIN_PASSWORD=' "$ENV_FILE"; then warn "$ENV_FILE still has ADMIN_PASSWORD" "delete it once the admin user exists"
+		else ok "no admin password left in $ENV_FILE"; fi
+	else bad "$ENV_FILE is missing" "README.md step 7"; fi
+	if grep -q "log {" "$CADDYFILE" 2> /dev/null; then ok "Caddy logs visitor requests"
+	else bad "Caddy doesn't log visitor requests" "copy deploy/Caddyfile again, then sudo systemctl reload caddy"; fi
+
+	echo
+	if [ $failed = 0 ]; then echo "All good ($warned warning(s))."; else echo "$failed problem(s), $warned warning(s)."; fi
+	[ $failed = 0 ]
+}
+
+command=${1:-}
+[ $# -gt 0 ] && shift
+case $command in
+	show) cmd_show "$@" ;;
+	follow) cmd_follow "$@" ;;
+	visitor) cmd_visitor "$@" ;;
+	admin) cmd_admin "$@" ;;
+	problems) cmd_problems "$@" ;;
+	summary) cmd_summary "$@" ;;
+	history) cmd_history "$@" ;;
+	check) cmd_check "$@" ;;
+	*) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; [ -z "$command" ] || [ "$command" = help ] || exit 2 ;;
+esac

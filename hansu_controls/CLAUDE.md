@@ -147,7 +147,7 @@ Alerts for blocks and floods (decided 2026-12-28, goes with the quote's uptime m
   uploads, catalogues added/changed/deleted, tabs added/renamed/deleted, products added/changed/deleted, and company
   details (which fields, with their new values). Typed text is put on one line and cut to 100 characters, so it can't
   forge log lines. The services call `AdminAudit.record`; a new admin change should too. On the server:
-  `journalctl -u hansu | grep "Admin change by"`. On `unpaid-extras`, e543a71 adds the lines for reordering, moving a
+  `hansu-logs admin` (any day, today included). On `unpaid-extras`, e543a71 adds the lines for reordering, moving a
   product to another tab, the password change and product catalogue items: bring them along with those features.
 - The uptime monitor set up at go-live watches it next to `/actuator/health`, so its usual "down" alert says blocks or
   floods are happening (decided: no email from the app). It is not part of `/actuator/health`, which stays UP during
@@ -210,7 +210,16 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
   order, the checks before handover and how to restore a backup. `hansu.service` (systemd: starts the jar, read-only
   except `/var/lib/hansu`), `hansu.env.example` (the settings, with `<...>` blanks for the passwords; the filled-in
   copy lives only on the server), `Caddyfile` (HTTPS for the domain, passes each visitor's address), `backup.sh`
-  (nightly database dump, 30 days kept, plus an rclone copy of it and the uploads off the server).
+  (nightly database dump, 30 days kept, plus an rclone copy of it and the uploads off the server), `daily-logs.sh`
+  (decided 2026-12-29: each night files the day's logs in `/var/log/hansu/{app,caddy,backup,mysql}/<date>.log`,
+  compresses older days and deletes days past 90; the app and Caddy from the journal, MySQL from its error log, the
+  backup's cron line writes its own day file; systemd's start/stop/crash lines get their time added), and keeps a
+  one-line summary of each day in `/var/log/hansu/summary.log` (counts only, kept for good). The Caddyfile logs every
+  visitor request (passwords and cookies blanked by Caddy, response headers left out), so the visitor log holds IP
+  addresses: hence 90 days, journal too. `hansu-logs` (installed in `/usr/local/bin`, needs jq) reads any day or today
+  the same way: `summary`, `history`, `problems`, `show <source>`, `visitor <ip>`, `admin`, `follow`, and
+  `sudo hansu-logs check` for the server's log and backup setup. Both scripts take env overrides (`LOG_DIR`,
+  `JOURNALCTL`, `APP_UNIT`, ...), which is how they were tested on a laptop with `systemd-run --user` units.
 - `hansu_service/`: Spring Boot 4 backend, Java 21, Maven wrapper. Package: `com.hansucontrols.service` (renamed from
   the starter's `com.example.store` on 2026-12-28; Maven `com.hansucontrols:service`, jar `target/hansucontrols.jar`)
   - `site/`: home page content. Public `GET /api/site` (company details + tabs with products, no-cache); admin
