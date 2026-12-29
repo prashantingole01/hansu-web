@@ -19,7 +19,7 @@ BACKUP_DIR=${BACKUP_DIR:-/var/backups/hansu}
 UPLOADS_DIR=${UPLOADS_DIR:-/var/lib/hansu/uploads}
 BACKUP_REMOTE=${BACKUP_REMOTE:-}
 KEEP_DAYS=${KEEP_DAYS:-30}
-DATABASE=${DATABASE:-store}
+DATABASE=${DATABASE:-catalogue}
 
 stamp=$(date +%F)
 mkdir -p "$BACKUP_DIR"

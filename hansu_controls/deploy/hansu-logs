@@ -263,7 +263,7 @@ cmd_check() {
 	value=$(df -P / | awk 'NR == 2 { sub("%", "", $5); print 100 - $5 }')
 	if [ "$value" -ge 20 ]; then ok "disk ${value}% free"; else bad "disk only ${value}% free" "sudo du -sh /var/log/hansu $BACKUP_DIR /var/lib/hansu"; fi
 	if [ -r "$ENV_FILE" ]; then
-		if [ "$(stat -c %a "$ENV_FILE")" = 640 ]; then ok "$ENV_FILE is readable by root and hansu only"
+		if [ "$(stat -c %a "$ENV_FILE")" = 640 ]; then ok "$ENV_FILE is readable by root and hansu-user only"
 		else bad "$ENV_FILE is mode $(stat -c %a "$ENV_FILE")" "sudo chmod 640 $ENV_FILE"; fi
 		if grep -q '^ADMIN_PASSWORD=' "$ENV_FILE"; then warn "$ENV_FILE still has ADMIN_PASSWORD" "delete it once the admin user exists"
 		else ok "no admin password left in $ENV_FILE"; fi

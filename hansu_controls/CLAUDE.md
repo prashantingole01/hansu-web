@@ -278,6 +278,9 @@ Frontend (from `hansu_web/`):
 - Production keeps uploads on the server's own disk (`LocalFileStorage`), not Cloudflare R2.
 
 ## Gotchas
+- The database names differ (decided 2026-12-29): production uses database `catalogue` and MySQL user `hansu-store`,
+  and runs the app as the Linux user `hansu-user` (`deploy/`); dev keeps database and user `store` (`application-dev.properties`, the `store-mysql` container,
+  `~/store-uploads`), names left over from the starter app.
 - `application-dev.properties` mentions a `docker-compose.yml` that isn't in the repo. Locally, MySQL runs in the
   Docker container `store-mysql` (`docker start store-mysql`).
 - `HansuControlsApplicationTests` boots the whole app with no profile, so it has no database address and fails in

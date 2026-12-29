@@ -30,15 +30,15 @@ as shown.
    ```sh
    sudo apt install -y mysql-server
    sudo mysql_secure_installation
-   sudo mysql -e "CREATE DATABASE store; CREATE USER 'store'@'localhost' IDENTIFIED BY '<password>';
-                  GRANT ALL ON store.* TO 'store'@'localhost';"
+   sudo mysql -e "CREATE DATABASE catalogue; CREATE USER 'hansu-store'@'localhost' IDENTIFIED BY '<password>';
+                  GRANT ALL ON catalogue.* TO 'hansu-store'@'localhost';"
    ```
 
 ## 3. The app
 5. Java, and a user for the app:
    ```sh
    sudo apt install -y openjdk-21-jre-headless
-   sudo useradd --system --no-create-home --shell /usr/sbin/nologin hansu
+   sudo useradd --system --no-create-home --shell /usr/sbin/nologin hansu-user
    ```
 6. On your own computer, build the jar from `main` (never from `unpaid-extras`) and copy it over:
    ```sh
@@ -91,7 +91,18 @@ as shown.
 14. Two uptime monitors (UptimeRobot or similar, every 5 minutes, alerts to you and the client):
     `https://<domain>/actuator/health` (the site) and `https://<domain>/actuator/attacks` (blocks and floods; name
     it so that "down" reads as "attack").
-15. Google Search Console: add the domain, verify it with the DNS record it gives, and ask it to index `/` and
+15. Two Lightsail alarms on the server, so its own health is watched too (free). First, in Lightsail under Account
+    → Notification contacts, add the email addresses that should hear (yours and the client's) and confirm each one.
+    Then on the server's Metrics tab:
+
+    | Metric | Alarm when | What it means |
+    |---|---|---|
+    | Burst capacity (percentage) | at or below 20%, for 2 checks in a row (10 minutes) | The server is busier than its plan handles comfortably: time for the next size up (snapshot, new server from it, move the static IP) |
+    | Status check failures (any) | 1 or more, for 1 check (5 minutes) | The server or the machine under it is unhealthy: Lightsail usually recovers it; if not, stop and start the server |
+
+    In each alarm's advanced settings, also notify on "OK", so you hear when it's over too. Memory isn't a Lightsail
+    metric: `free -h` on the server shows it, and `hansu-logs problems` shows the app restarting if it ever runs out.
+16. Google Search Console: add the domain, verify it with the DNS record it gives, and ask it to index `/` and
     `/catalogues`.
 
 ## Checks before handover
@@ -104,14 +115,15 @@ as shown.
 | 5 wrong passwords from a phone on mobile data | The phone is blocked; your computer still signs in |
 | `https://<domain>/actuator/attacks` and `/actuator/env` | `{"status":"CLEAR"}`, and 401 |
 | A restore (below), once | The site comes back with its catalogues and photos |
+| Lightsail → the server's Metrics tab | Both alarms (burst capacity, status check) set, and in OK |
 | The morning after setup: `sudo hansu-logs check` | "All good"; any ✗ line says what to fix |
 
 ## Restoring from a backup
 ```sh
 sudo systemctl stop hansu
-gunzip -c /var/backups/hansu/db-<date>.sql.gz | sudo mysql store      # or a copy fetched from the bucket
+gunzip -c /var/backups/hansu/db-<date>.sql.gz | sudo mysql catalogue  # or a copy fetched from the bucket
 sudo rclone copy hansu-backup:hansu-backups/uploads /var/lib/hansu/uploads
-sudo chown -R hansu:hansu /var/lib/hansu/uploads
+sudo chown -R hansu-user:hansu-user /var/lib/hansu/uploads
 sudo systemctl start hansu
 ```
 
