@@ -296,8 +296,9 @@ Frontend (from `hansu_web/`):
   `~/store-uploads`), names left over from the starter app.
 - `application-dev.properties` mentions a `docker-compose.yml` that isn't in the repo. Locally, MySQL runs in the
   Docker container `store-mysql` (`docker start store-mysql`).
-- `HansuControlsApplicationTests` boots the whole app with no profile, so it has no database address and fails in
-  `./mvnw test`. The other tests don't need a database.
+- No test starts the whole app or needs a database. The starter's `HansuControlsApplicationTests` did, without a
+  database address, so it always failed; it was deleted (2026-12-29). A new migration or entity is checked by starting
+  the jar against the dev database: with `ddl-auto=validate` the app refuses to start if a table doesn't match.
 - Uploads that are never saved (uploaded, then Cancel, on any admin form) stay in the uploads folder; nothing cleans them up yet.
 - The seeded logo and product photos (`/logo.png`, `/products/...`) are frontend files. Once the admin replaces one, the
   API only accepts uploads, so it can't be set back to the frontend file except by SQL.
