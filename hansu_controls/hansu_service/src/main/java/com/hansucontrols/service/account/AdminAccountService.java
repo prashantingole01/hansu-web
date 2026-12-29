@@ -1,6 +1,7 @@
 package com.hansucontrols.service.account;
 
 import com.hansucontrols.service.account.AccountDtos.Account;
+import com.hansucontrols.service.config.AdminAudit;
 import com.hansucontrols.service.config.InvalidFieldException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -41,6 +42,7 @@ public class AdminAccountService {
 		});
 		user.setPasswordHash(encoder.encode(newPassword));
 		users.flush();
+		AdminAudit.record("changed the admin password");
 		return Account.from(user);
 	}
 

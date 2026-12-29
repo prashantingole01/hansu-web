@@ -13,7 +13,10 @@ import com.hansucontrols.service.site.SiteDtos.PublicGroup;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
@@ -33,6 +36,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
 
 /** Tab and product photo rules with the real file storage (in a temp folder) and a mocked database. */
+@ExtendWith(OutputCaptureExtension.class)
 class ProductPhotoServiceTest {
 
 
@@ -280,7 +284,7 @@ class ProductPhotoServiceTest {
 	}
 
 	@Test
-	void movingToAnotherTabPutsItAtTheEnd() {
+	void movingToAnotherTabPutsItAtTheEnd(CapturedOutput log) {
 		ProductPhoto p = photo(10, flameproof, "/products/a.webp", 2);
 		given(photos.findById(10L)).willReturn(Optional.of(p));
 		given(photos.findMaxSortOrder(3L)).willReturn(3);
@@ -289,6 +293,8 @@ class ProductPhotoServiceTest {
 
 		assertThat(moved.groupId()).isEqualTo(3);
 		assertThat(p.getSortOrder()).isEqualTo(4);
+		commit();
+		assertThat(log.getOut()).contains("changed product 10 \"Product 10\"", "(moved from tab \"" + flameproof.getName() + "\")");
 	}
 
 	@Test

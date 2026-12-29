@@ -129,6 +129,7 @@ public class CatalogueService {
 			byId.get(ids.get(i)).setSortOrder(i + 1);
 		}
 		catalogues.flush();
+		AdminAudit.record("reordered the catalogues (new order: " + ids.stream().map(String::valueOf).collect(Collectors.joining(", ")) + ")");
 		return ids.stream().map(byId::get).map(AdminCatalogue::from).toList();
 	}
 

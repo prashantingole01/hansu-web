@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -136,6 +137,7 @@ public class ProductPhotoService {
 			byId.get(ids.get(i)).setSortOrder(i + 1);
 		}
 		groups.flush();
+		AdminAudit.record("reordered the tabs (new order: " + ids.stream().map(String::valueOf).collect(Collectors.joining(", ")) + ")");
 		return list();
 	}
 
@@ -161,6 +163,7 @@ public class ProductPhotoService {
 		ProductPhoto p = found.get();
 		String oldUrl = p.getImageUrl();
 		String oldName = p.getName();
+		String oldTab = p.getGroup().getName();
 		boolean newPhoto = !oldUrl.equals(req.imageUrl());
 		if (newPhoto) {
 			requireUploadedPhoto(req.imageUrl());
@@ -174,8 +177,11 @@ public class ProductPhotoService {
 		p.setName(req.name().trim());
 		p.setImageUrl(req.imageUrl());
 		photos.flush();
-		String changes = (oldName.equals(p.getName()) ? "" : "name was " + AdminAudit.quoted(oldName))
-				+ (newPhoto ? (oldName.equals(p.getName()) ? "" : "; ") + "new photo" : "");
+		List<String> changed = new ArrayList<>();
+		if (!oldName.equals(p.getName())) changed.add("name was " + AdminAudit.quoted(oldName));
+		if (newPhoto) changed.add("new photo");
+		if (!oldTab.equals(p.getGroup().getName())) changed.add("moved from tab " + AdminAudit.quoted(oldTab));
+		String changes = String.join("; ", changed);
 		AdminAudit.record("changed product " + id + " " + AdminAudit.quoted(p.getName()) + " in tab " + AdminAudit.quoted(p.getGroup().getName())
 				+ " (" + (changes.isEmpty() ? "no changes" : changes) + ")");
 		if (newPhoto) {
@@ -210,6 +216,9 @@ public class ProductPhotoService {
 			byId.get(ids.get(i)).setSortOrder(i + 1);
 		}
 		photos.flush();
+		AdminAudit.record("reordered the products in tab " + groupId + " "
+				+ AdminAudit.quoted(groups.findById(groupId).map(ProductGroup::getName).orElse(""))
+				+ " (new order: " + ids.stream().map(String::valueOf).collect(Collectors.joining(", ")) + ")");
 		return Optional.of(ids.stream().map(byId::get).map(AdminPhoto::from).toList());
 	}
 

@@ -1,5 +1,6 @@
 package com.hansucontrols.service.product;
 
+import com.hansucontrols.service.config.AdminAudit;
 import com.hansucontrols.service.files.FileService;
 import com.hansucontrols.service.product.AdminProductDtos.AdminProduct;
 import com.hansucontrols.service.product.AdminProductDtos.AdminProductSummary;
@@ -44,6 +45,7 @@ public class AdminProductService {
 		Product product = new Product(code);
 		apply(product, req);
 		products.saveAndFlush(product);
+		AdminAudit.record("added product catalogue item " + AdminAudit.quoted(code) + " " + AdminAudit.quoted(product.getName()));
 		return AdminProduct.from(product);
 	}
 
@@ -61,9 +63,12 @@ public class AdminProductService {
 		}
 
 		List<String> oldFiles = fileUrls(product);
+		String oldCode = product.getCode();
 		product.setCode(newCode);
 		apply(product, req);
 		products.flush();
+		AdminAudit.record("changed product catalogue item " + AdminAudit.quoted(newCode) + " " + AdminAudit.quoted(product.getName())
+				+ (oldCode.equals(newCode) ? "" : " (code was " + AdminAudit.quoted(oldCode) + ")"));
 		deleteUnreferencedAfterCommit(oldFiles, fileUrls(product));
 		return Optional.of(AdminProduct.from(product));
 	}
