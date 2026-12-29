@@ -1,5 +1,7 @@
 package com.hansucontrols.service.site;
 
+import com.hansucontrols.service.activity.Activity;
+import com.hansucontrols.service.activity.Activity.Action;
 import com.hansucontrols.service.config.AdminAudit;
 import com.hansucontrols.service.config.InvalidFieldException;
 import com.hansucontrols.service.files.FileKind;
@@ -76,6 +78,7 @@ public class ProductPhotoService {
 
 	/** Adds a tab at the end; 409 when there are already {@link #MAX_TABS}. It stays hidden on the website until it has a product. */
 	public AdminGroup createGroup(GroupRequest req) {
+		Activity.describe(Action.ADD, "tab", null, req.name().trim());
 		if (groups.count() >= MAX_TABS) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT,
 					"There are already " + MAX_TABS + " tabs, the most the home page can hold. Delete one first.");
@@ -86,11 +89,14 @@ public class ProductPhotoService {
 		}
 		ProductGroup g = new ProductGroup(name, groups.findMaxSortOrder() + 1);
 		groups.saveAndFlush(g);
+		Activity.identify(g.getId());
+		Activity.changed("name", null, g.getName());
 		AdminAudit.record("added tab " + g.getId() + " " + AdminAudit.quoted(g.getName()));
 		return adminGroup(g, List.of());
 	}
 
 	public Optional<AdminGroup> renameGroup(long id, GroupRequest req) {
+		Activity.describe(Action.CHANGE, "tab", id, req.name().trim());
 		Optional<ProductGroup> found = groups.findById(id);
 		if (found.isEmpty()) {
 			return Optional.empty();
@@ -103,16 +109,19 @@ public class ProductPhotoService {
 		String oldName = g.getName();
 		g.setName(name);
 		groups.flush();
+		Activity.changed("name", oldName, name);
 		AdminAudit.record("renamed tab " + id + " " + AdminAudit.quoted(oldName) + " to " + AdminAudit.quoted(name));
 		return Optional.of(adminGroup(g, photos.findByGroup_IdOrderBySortOrderAscIdAsc(id)));
 	}
 
 	/** Deletes an empty tab. False when there is no such tab; 409 when it still has products. */
 	public boolean deleteGroup(long id) {
+		Activity.describe(Action.DELETE, "tab", id, null);
 		Optional<ProductGroup> found = groups.findById(id);
 		if (found.isEmpty()) {
 			return false;
 		}
+		Activity.name(found.get().getName());
 		long count = photos.countByGroup_Id(id);
 		if (count > 0) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "The tab \"" + found.get().getName() + "\" still has "
@@ -120,6 +129,7 @@ public class ProductPhotoService {
 		}
 		groups.delete(found.get());
 		groups.flush();
+		Activity.changed("name", found.get().getName(), null);
 		AdminAudit.record("deleted tab " + id + " " + AdminAudit.quoted(found.get().getName()));
 		return true;
 	}
@@ -128,17 +138,23 @@ public class ProductPhotoService {
 
 	/** Adds a product at the end of its tab, unless the tab already has {@link #MAX_PHOTOS_PER_TAB}. */
 	public AdminPhoto createPhoto(PhotoRequest req) {
+		Activity.describe(Action.ADD, "product", null, req.name().trim());
 		ProductGroup group = requireGroup(req.groupId());
+		Activity.changed("tab", null, group.getName());
 		requireRoomIn(group);
 		requireUploadedPhoto(req.imageUrl());
 		ProductPhoto p = new ProductPhoto(group, req.name().trim(), req.imageUrl(), photos.findMaxSortOrder(group.getId()) + 1);
 		photos.saveAndFlush(p);
+		Activity.identify(p.getId());
+		Activity.changed("name", null, p.getName());
+		Activity.changed("photo", null, p.getImageUrl());
 		AdminAudit.record("added product " + p.getId() + " " + AdminAudit.quoted(p.getName()) + " to tab " + AdminAudit.quoted(group.getName()));
 		return AdminPhoto.from(p);
 	}
 
 	/** Changes the name and/or photo; the tab stays the same. Empty when there is no such product. */
 	public Optional<AdminPhoto> updatePhoto(long id, PhotoRequest req) {
+		Activity.describe(Action.CHANGE, "product", id, req.name().trim());
 		Optional<ProductPhoto> found = photos.findById(id);
 		if (found.isEmpty()) {
 			return Optional.empty();
@@ -156,11 +172,14 @@ public class ProductPhotoService {
 		p.setName(req.name().trim());
 		p.setImageUrl(req.imageUrl());
 		photos.flush();
+		Activity.changed("name", oldName, p.getName());
+		Activity.changed("photo", oldUrl, p.getImageUrl());
 		String changes = (oldName.equals(p.getName()) ? "" : "name was " + AdminAudit.quoted(oldName))
 				+ (newPhoto ? (oldName.equals(p.getName()) ? "" : "; ") + "new photo" : "");
 		AdminAudit.record("changed product " + id + " " + AdminAudit.quoted(p.getName()) + " in tab " + AdminAudit.quoted(p.getGroup().getName())
 				+ " (" + (changes.isEmpty() ? "no changes" : changes) + ")");
-		if (newPhoto) {
+		// The old photo stays while its activity row can still show it (ActivityStore deletes it later).
+		if (newPhoto && !Activity.keepFile(oldUrl)) {
 			deletePhotoFileIfUnused(oldUrl);
 		}
 		return Optional.of(AdminPhoto.from(p));
@@ -168,15 +187,22 @@ public class ProductPhotoService {
 
 	/** Removes the product and its uploaded photo. False when there is no such product. */
 	public boolean deletePhoto(long id) {
+		Activity.describe(Action.DELETE, "product", id, null);
 		Optional<ProductPhoto> found = photos.findById(id);
 		if (found.isEmpty()) {
 			return false;
 		}
+		Activity.name(found.get().getName());
 		photos.delete(found.get());
 		photos.flush();
+		Activity.changed("name", found.get().getName(), null);
+		Activity.changed("photo", found.get().getImageUrl(), null);
+		Activity.changed("tab", found.get().getGroup().getName(), null);
 		AdminAudit.record("deleted product " + id + " " + AdminAudit.quoted(found.get().getName()) + " from tab "
 				+ AdminAudit.quoted(found.get().getGroup().getName()));
-		deletePhotoFileIfUnused(found.get().getImageUrl());
+		if (!Activity.keepFile(found.get().getImageUrl())) {
+			deletePhotoFileIfUnused(found.get().getImageUrl());
+		}
 		return true;
 	}
 

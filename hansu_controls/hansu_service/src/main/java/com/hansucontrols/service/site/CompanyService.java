@@ -1,5 +1,7 @@
 package com.hansucontrols.service.site;
 
+import com.hansucontrols.service.activity.Activity;
+import com.hansucontrols.service.activity.Activity.Action;
 import com.hansucontrols.service.config.AdminAudit;
 import com.hansucontrols.service.config.InvalidFieldException;
 import com.hansucontrols.service.files.FileKind;
@@ -38,6 +40,7 @@ public class CompanyService {
 
 	/** Saves the details. A new logo must be an upload of kind logo; the old one is deleted once the change is saved. */
 	public AdminCompany update(CompanyRequest req) {
+		Activity.describe(Action.CHANGE, "company", null, req.name().trim());
 		CompanyDetails c = load();
 		AdminCompany before = AdminCompany.from(c);
 		String oldLogo = c.getLogoUrl();
@@ -48,10 +51,17 @@ public class CompanyService {
 		c.update(req.name().trim(), trimmed(req.address()), req.shortAddress().trim(), trimmed(req.phones()), trimmed(req.emails()));
 		c.setLogoUrl(req.logoUrl());
 		companies.flush();
-		if (newLogo) {
+		// The old logo stays while its activity row can still show it (ActivityStore deletes it later).
+		if (newLogo && !Activity.keepFile(oldLogo)) {
 			files.deleteAfterCommit(oldLogo);
 		}
 		AdminCompany after = AdminCompany.from(c);
+		Activity.changed("name", before.name(), after.name());
+		Activity.changed("logo", before.logoUrl(), after.logoUrl());
+		Activity.changed("address", before.address(), after.address());
+		Activity.changed("short address", before.shortAddress(), after.shortAddress());
+		Activity.changed("phone numbers", before.phones(), after.phones());
+		Activity.changed("email addresses", before.emails(), after.emails());
 		AdminAudit.record("changed the company details: " + changes(before, after));
 		return after;
 	}

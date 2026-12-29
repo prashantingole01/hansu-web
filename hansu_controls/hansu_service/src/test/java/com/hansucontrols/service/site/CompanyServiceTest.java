@@ -97,6 +97,26 @@ class CompanyServiceTest {
 	}
 
 	@Test
+	void inAnAdminRequestTheOldLogoIsKeptForTheActivityRow() throws Exception {
+		String oldLogo = uploadLogo();
+		company.setLogoUrl(oldLogo);
+		String newLogo = uploadLogo();
+		com.hansucontrols.service.activity.ActivityDrafts.start("PUT", "/api/admin/company");
+		try {
+			service.update(request(newLogo));
+			TransactionSynchronizationUtils.triggerAfterCommit();
+
+			assertThat(exists(oldLogo)).as("kept until its activity row expires").isTrue();
+			assertThat(com.hansucontrols.service.activity.ActivityDrafts.keptFiles()).containsExactly(oldLogo);
+			assertThat(com.hansucontrols.service.activity.ActivityDrafts.changes().get("logo"))
+					.containsEntry("old", oldLogo).containsEntry("new", newLogo);
+			assertThat(com.hansucontrols.service.activity.ActivityDrafts.target()).isEqualTo("company");
+		} finally {
+			com.hansucontrols.service.activity.ActivityDrafts.clear();
+		}
+	}
+
+	@Test
 	void newLogoReplacesTheOldUploadAfterCommit() throws Exception {
 		String oldLogo = uploadLogo();
 		company.setLogoUrl(oldLogo);

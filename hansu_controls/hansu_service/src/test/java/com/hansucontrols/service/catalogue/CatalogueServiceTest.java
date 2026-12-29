@@ -1,5 +1,6 @@
 package com.hansucontrols.service.catalogue;
 
+import com.hansucontrols.service.activity.ActivityDrafts;
 import com.hansucontrols.service.catalogue.CatalogueDtos.AdminCatalogue;
 import com.hansucontrols.service.catalogue.CatalogueDtos.CatalogueRequest;
 import com.hansucontrols.service.config.InvalidFieldException;
@@ -125,6 +126,29 @@ class CatalogueServiceTest {
 		Catalogue c = catalogue(1, url, 1);
 		given(repo.findById(1L)).willReturn(Optional.of(c));
 		assertThat(service.update(1, new CatalogueRequest("Renamed", url))).hasValueSatisfying(a -> assertThat(a.title()).isEqualTo("Renamed"));
+	}
+
+	@Test
+	void theActivityRowGetsTheOldAndNewTitleAndPdf() throws Exception {
+		String oldUrl = upload(PDF);
+		String newUrl = upload(TestPdfs.catalogue("A longer replacement catalogue"));
+		Catalogue c = catalogue(1, oldUrl, 1);
+		given(repo.findById(1L)).willReturn(Optional.of(c));
+		ActivityDrafts.start("PUT", "/api/admin/catalogues/1");
+		try {
+			service.update(1, new CatalogueRequest("New title", newUrl));
+
+			assertThat(ActivityDrafts.action()).isEqualTo("CHANGE");
+			assertThat(ActivityDrafts.targetName()).isEqualTo("New title");
+			assertThat(ActivityDrafts.changes().get("title")).containsEntry("old", "Catalogue 1").containsEntry("new", "New title");
+			assertThat(ActivityDrafts.changes().get("PDF").get("old")).startsWith(oldUrl + " (");
+			assertThat(ActivityDrafts.changes().get("PDF").get("new")).startsWith(newUrl + " (").endsWith(" KB)");
+			assertThat(ActivityDrafts.keptFiles()).as("PDFs aren't kept: deleted as before").isEmpty();
+			commit();
+			assertThat(exists(oldUrl)).isFalse();
+		} finally {
+			ActivityDrafts.clear();
+		}
 	}
 
 	@Test

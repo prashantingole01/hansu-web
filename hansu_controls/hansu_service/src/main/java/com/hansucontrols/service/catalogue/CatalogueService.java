@@ -1,5 +1,7 @@
 package com.hansucontrols.service.catalogue;
 
+import com.hansucontrols.service.activity.Activity;
+import com.hansucontrols.service.activity.Activity.Action;
 import com.hansucontrols.service.catalogue.CatalogueDtos.AdminCatalogue;
 import com.hansucontrols.service.catalogue.CatalogueDtos.CatalogueItem;
 import com.hansucontrols.service.catalogue.CatalogueDtos.CatalogueRequest;
@@ -62,30 +64,38 @@ public class CatalogueService {
 
 	/** Adds the catalogue at the end of the list; 409 when the list already has {@link #MAX_CATALOGUES}. */
 	public AdminCatalogue create(CatalogueRequest req) {
+		Activity.describe(Action.ADD, "catalogue", null, req.title().trim());
 		if (catalogues.count() >= MAX_CATALOGUES) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT,
 					"There are already " + MAX_CATALOGUES + " catalogues, the most the list can hold. Delete one first.");
 		}
 		Catalogue c = new Catalogue(req.title().trim(), req.fileUrl(), sizeOf(req.fileUrl()), catalogues.findMaxSortOrder() + 1);
 		catalogues.saveAndFlush(c);
+		Activity.identify(c.getId());
+		Activity.changed("title", null, c.getTitle());
+		Activity.changed("PDF", null, pdf(c.getFileUrl(), c.getFileSize()));
 		AdminAudit.record("added catalogue " + c.getId() + " " + AdminAudit.quoted(c.getTitle()));
 		return AdminCatalogue.from(c);
 	}
 
 	/** Changes the title and, if fileUrl is a new upload, the PDF. Empty when there is no such catalogue. */
 	public Optional<AdminCatalogue> update(long id, CatalogueRequest req) {
+		Activity.describe(Action.CHANGE, "catalogue", id, req.title().trim());
 		Optional<Catalogue> found = catalogues.findById(id);
 		if (found.isEmpty()) {
 			return Optional.empty();
 		}
 		Catalogue c = found.get();
 		String oldUrl = c.getFileUrl();
+		long oldSize = c.getFileSize();
 		String oldTitle = c.getTitle();
 		if (!oldUrl.equals(req.fileUrl())) {
 			c.setFile(req.fileUrl(), sizeOf(req.fileUrl()));
 		}
 		c.setTitle(req.title().trim());
 		catalogues.flush();
+		Activity.changed("title", oldTitle, c.getTitle());
+		Activity.changed("PDF", pdf(oldUrl, oldSize), pdf(c.getFileUrl(), c.getFileSize()));
 		String changes = (oldTitle.equals(c.getTitle()) ? "" : "title was " + AdminAudit.quoted(oldTitle))
 				+ (oldUrl.equals(c.getFileUrl()) ? "" : (oldTitle.equals(c.getTitle()) ? "" : "; ") + "new PDF");
 		AdminAudit.record("changed catalogue " + id + " " + AdminAudit.quoted(c.getTitle()) + " (" + (changes.isEmpty() ? "no changes" : changes) + ")");
@@ -97,15 +107,24 @@ public class CatalogueService {
 
 	/** Removes the catalogue and its PDF. False when there is no such catalogue. */
 	public boolean delete(long id) {
+		Activity.describe(Action.DELETE, "catalogue", id, null);
 		Optional<Catalogue> found = catalogues.findById(id);
 		if (found.isEmpty()) {
 			return false;
 		}
+		Activity.name(found.get().getTitle());
 		catalogues.delete(found.get());
 		catalogues.flush();
+		Activity.changed("title", found.get().getTitle(), null);
+		Activity.changed("PDF", pdf(found.get().getFileUrl(), found.get().getFileSize()), null);
 		AdminAudit.record("deleted catalogue " + id + " " + AdminAudit.quoted(found.get().getTitle()));
 		deleteFileAfterCommitIfUnused(found.get().getFileUrl());
 		return true;
+	}
+
+	/** A PDF as the activity row shows it: its address and size. */
+	private static String pdf(String url, long bytes) {
+		return url + " (" + Math.ceilDiv(bytes, 1024) + " KB)";
 	}
 
 	private long sizeOf(String fileUrl) {

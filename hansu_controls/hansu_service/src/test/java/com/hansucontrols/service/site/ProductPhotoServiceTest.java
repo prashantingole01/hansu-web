@@ -249,6 +249,26 @@ class ProductPhotoServiceTest {
 	}
 
 	@Test
+	void inAnAdminRequestTheOldPhotoIsKeptForTheActivityRow() throws Exception {
+		String oldUrl = upload();
+		String newUrl = upload();
+		ProductPhoto p = photo(10, flameproof, oldUrl, 1);
+		given(photos.findById(10L)).willReturn(Optional.of(p));
+		com.hansucontrols.service.activity.ActivityDrafts.start("PUT", "/api/admin/product-photos/10");
+		try {
+			service.updatePhoto(10, new PhotoRequest(1L, "Product 10", newUrl));
+			commit();
+
+			assertThat(exists(oldUrl)).as("kept until its activity row expires").isTrue();
+			assertThat(com.hansucontrols.service.activity.ActivityDrafts.keptFiles()).containsExactly(oldUrl);
+			assertThat(com.hansucontrols.service.activity.ActivityDrafts.changes().get("photo"))
+					.containsEntry("old", oldUrl).containsEntry("new", newUrl);
+		} finally {
+			com.hansucontrols.service.activity.ActivityDrafts.clear();
+		}
+	}
+
+	@Test
 	void replacingAPhotoDeletesTheOldUploadAfterCommit() throws Exception {
 		String oldUrl = upload();
 		String newUrl = upload();

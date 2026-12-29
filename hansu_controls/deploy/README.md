@@ -149,8 +149,12 @@ compressed days handled for you. A day is `2026-12-28`, `today` or `yesterday`.
 | `hansu-logs show caddy [day]` | Visitor requests as short lines (`--raw` for Caddy's full lines); `show app`, `show backup`, `show mysql` likewise |
 | `hansu-logs visitor 203.0.113.5 [days]` | One visitor's requests and any app lines about them, in time order (default 7 days) |
 | `hansu-logs admin [days]` | What the admin changed, when and from where (default 30 days) |
+| `sudo hansu-logs activity [days]` | The admin activity table in the database: every add, change and delete, refused ones too with the reason, and each field's old → new value (default 30 days, kept for a year) |
 | `hansu-logs follow` | Live, as it happens: the app and Caddy together (or `follow app`, `follow caddy`, `follow mysql`) |
 | `sudo hansu-logs check` | Checks the log and backup setup: folders, cron lines, retention, MySQL time, yesterday filed, last backup, disk |
+
+The activity table can also be read straight from MySQL (times are UTC there):
+`sudo mysql catalogue -e "SELECT happened_at, username, action, target, target_name, outcome, reason, changes FROM admin_activity ORDER BY id DESC LIMIT 20;"`
 
 The files are plain text too: `zless /var/log/hansu/app/2026-12-28.log.gz`. The filing job's own messages:
 `journalctl -t hansu-logs`.

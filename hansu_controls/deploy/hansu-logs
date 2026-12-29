@@ -5,6 +5,7 @@
 #   hansu-logs follow [app|caddy|mysql]             live, as it happens (default: the app and Caddy together)
 #   hansu-logs visitor <address> [days]             one visitor's requests, and app lines about them (default 7 days)
 #   hansu-logs admin [days]                         what the admin changed (default 30 days)
+#   hansu-logs activity [days]                      the admin_activity table: every change, and refused attempts (sudo)
 #   hansu-logs problems [day]                       warnings and errors from all four sources (default today)
 #   hansu-logs summary [day]                        one line for the day: visitors, errors, attacks, changes, backup
 #   hansu-logs history [days]                       the summary lines of the last days (default 30)
@@ -33,6 +34,7 @@ JOURNALCTL=${JOURNALCTL:-journalctl}
 SYSTEMCTL=${SYSTEMCTL:-systemctl}
 CRONTAB_LIST=${CRONTAB_LIST:-crontab -l}
 MYSQL_QUERY=${MYSQL_QUERY:-mysql -N -B -e}
+DATABASE=${DATABASE:-catalogue}
 TIMEZONE_QUERY=${TIMEZONE_QUERY:-timedatectl show -p Timezone --value}
 
 die() {
@@ -156,6 +158,26 @@ cmd_admin() {
 	local days d
 	days=$(days_of "${1:-30}")
 	for d in $(last_days "$days"); do raw_day app "$d" | grep "Admin change by" || true; done
+}
+
+# The admin_activity table (activity.ActivityRecorder): one action a line, its changes below it, old → new.
+cmd_activity() {
+	local days since zone sep=$'\x1f' at user address action target id name outcome reason changes
+	days=$(days_of "${1:-30}")
+	since=$(date -d "$today - $((days - 1)) days" +%F)
+	zone=$(date +%:z)
+	# The database keeps times in UTC: shown in this server's time (India time). One column, with a separator that
+	# can't be in the values, so empty ones keep their place.
+	$MYSQL_QUERY "SELECT CONCAT_WS(CHAR(31), CONVERT_TZ(happened_at, '+00:00', '$zone'), username, address, action, target,
+		IFNULL(target_id, ''), IFNULL(target_name, ''), outcome, IFNULL(reason, ''), IFNULL(changes, ''))
+		FROM admin_activity WHERE CONVERT_TZ(happened_at, '+00:00', '$zone') >= '$since' ORDER BY id" "$DATABASE" |
+		while IFS=$sep read -r at user address action target id name outcome reason changes; do
+			echo "${at:0:19}  $user  $address  $outcome  $action $target${id:+ $id}${name:+ \"$name\"}"
+			if [ -n "$reason" ]; then echo "    refused: $reason"; fi
+			if [ -n "$changes" ]; then
+				jq -r 'to_entries[] | "    \(.key): \(.value.old // "(none)") → \(.value.new // "(none)")"' <<< "$changes" 2> /dev/null || echo "    $changes"
+			fi
+		done
 }
 
 cmd_problems() {
@@ -283,9 +305,10 @@ case $command in
 	follow) cmd_follow "$@" ;;
 	visitor) cmd_visitor "$@" ;;
 	admin) cmd_admin "$@" ;;
+	activity) cmd_activity "$@" ;;
 	problems) cmd_problems "$@" ;;
 	summary) cmd_summary "$@" ;;
 	history) cmd_history "$@" ;;
 	check) cmd_check "$@" ;;
-	*) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; [ -z "$command" ] || [ "$command" = help ] || exit 2 ;;
+	*) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; [ -z "$command" ] || [ "$command" = help ] || exit 2 ;;
 esac

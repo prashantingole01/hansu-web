@@ -149,6 +149,16 @@ Alerts for blocks and floods (decided 2026-12-28, goes with the quote's uptime m
   forge log lines. The services call `AdminAudit.record`; a new admin change should too. On the server:
   `hansu-logs admin` (any day, today included). On `unpaid-extras`, e543a71 adds the lines for reordering, moving a
   product to another tab, the password change and product catalogue items: bring them along with those features.
+- Admin activity table (decided 2026-12-29, given free on `main`): `activity/` package, table `admin_activity` (V7).
+  One row per admin add, change or delete on the website (POST/PUT/PATCH/DELETE under `/api/admin`, uploads left
+  out: they change nothing until saved), SUCCESS or FAILURE with the reason the admin was told
+  (`ActivityReasonAdvice`), and only the fields that changed, old and new, as JSON (each value cut to 300 characters).
+  The services call `Activity.describe` first, so a failure still says what was tried, then `Activity.changed` per
+  field; when they never got that far, `ActivityRecorder` takes the action and item from the address. Replaced or
+  deleted photos and logos stay on disk until their row expires (`Activity.keepFile`); PDFs are deleted as before.
+  Rows older than a year are deleted as new ones come in, with the old files only they kept (`ActivityStore`). Times
+  are UTC in the database; `sudo hansu-logs activity [days]` shows India time. A new admin change should call
+  `Activity` too.
 - The uptime monitor set up at go-live watches it next to `/actuator/health`, so its usual "down" alert says blocks or
   floods are happening (decided: no email from the app). It is not part of `/actuator/health`, which stays UP during
   an attack. `management.endpoints.web.exposure.include=health,attacks`: nothing else under `/actuator` is exposed.
@@ -195,7 +205,8 @@ clean page addresses and page titles, and Google Search Console.
 
 Built beyond the quote's wording and kept in the paid scope (decided 2026-12-25): product tab management (add,
 rename, delete tabs; add, delete products), the footer's registration numbers, ISO badges and map link, and the
-limits of 10 tabs, 30 products per tab and 30 catalogues, and shrinking product photos on upload (2026-12-28).
+limits of 10 tabs, 30 products per tab and 30 catalogues, shrinking product photos on upload (2026-12-28), and the
+admin activity table (2026-12-29).
 Reordering and moving products between tabs were moved to `unpaid-extras` the same day.
 
 Not in Phase 1: About Us, product filters, datasheet and drawing pages, offline downloads, enquiry forms, email
@@ -230,6 +241,8 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
     has its own folder, types and size limit: catalogue PDFs 20 MB, logo 2 MB, product photos 5 MB (PNG, JPEG, WebP).
     `ImageShrinker` (with `ExifOrientation`) makes product photos smaller before they are stored; `PdfCheck` refuses
     PDFs with scripts or hidden files.
+  - `activity/`: the admin activity table (`AdminActivity`, `Activity` for the services, `ActivityRecorder` writing one
+    row per admin change, `ActivityStore` keeping a year of rows)
   - `account/`: the admin user (`admin_users`), first-start creation (`AdminBootstrap`) and the strong-password rule
     (`PasswordRules`, with `resources/com/hansucontrols/service/account/common-passwords.txt`). On `unpaid-extras` also
     `GET /api/admin/account` and `PUT /api/admin/account/password`
@@ -302,6 +315,9 @@ Frontend (from `hansu_web/`):
   clock that doesn't move (`@TestBean`), since on the real clock a slow moment refills a request and breaks exact counts.
   The tests sharing a context must also send fewer than 20 wrong passwords in all, or the overall pause stops their
   admin requests; `SignInPauseWebTest` has its own `SignInLockout` (`@TestBean`) for that reason.
+- Admin activity in tests: a service test inside `ActivityDrafts.start(...)` acts as an admin request, so old photos and
+  logos are kept instead of deleted, and `ActivityDrafts.changes()` shows what was recorded. `@WebMvcTest` classes
+  record nothing unless they `@MockitoBean ActivityStore` (as `ActivityWebTest` does).
 - `/actuator/attacks` answers 503 while blocks or floods are recent. Never use it as a server health check (a load
   balancer or restart script would take the site down during an attack): that is `/actuator/health`.
 - Locally, 5 wrong passwords on the admin sign-in block you for 15 minutes too, and 20 from anywhere within an hour
