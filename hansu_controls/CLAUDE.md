@@ -147,7 +147,8 @@ Alerts for blocks and floods (decided 2026-12-28, goes with the quote's uptime m
   uploads, catalogues added/changed/deleted, tabs added/renamed/deleted, products added/changed/deleted, and company
   details (which fields, with their new values). Typed text is put on one line and cut to 100 characters, so it can't
   forge log lines. The services call `AdminAudit.record`; a new admin change should too. On the server:
-  `journalctl -u hansu | grep "Admin change by"`.
+  `journalctl -u hansu | grep "Admin change by"`. On `unpaid-extras`, e543a71 adds the lines for reordering, moving a
+  product to another tab, the password change and product catalogue items: bring them along with those features.
 - The uptime monitor set up at go-live watches it next to `/actuator/health`, so its usual "down" alert says blocks or
   floods are happening (decided: no email from the app). It is not part of `/actuator/health`, which stays UP during
   an attack. `management.endpoints.web.exposure.include=health,attacks`: nothing else under `/actuator` is exposed.
