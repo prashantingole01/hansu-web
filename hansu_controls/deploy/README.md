@@ -9,6 +9,7 @@ as shown.
 | `hansu.service` | `/etc/systemd/system/hansu.service` |
 | `hansu.env.example` | `/etc/hansu/hansu.env`, with the `<...>` filled in |
 | `Caddyfile` | `/etc/caddy/Caddyfile`, with the client's domain in place of `example.com` |
+| `Caddyfile.preview` | `/etc/caddy/Caddyfile` instead, only while showing the site on the static IP, before the domain points at the server |
 | `backup.sh` | `/opt/hansu/backup.sh`, run every night by root's crontab |
 | `daily-logs.sh` | `/opt/hansu/daily-logs.sh`, run every night by root's crontab |
 | `hansu-logs` | `/usr/local/bin/hansu-logs`, the command for reading the logs |
@@ -57,6 +58,9 @@ as shown.
 
 ## 4. HTTPS
 9. At the domain's registrar, point the A records of the domain and of `www` at the static IP.
+   To show the client the site first, leave the domain alone for now and, in step 10, install `Caddyfile.preview`
+   instead of `Caddyfile`, as its first lines say: the site is then at `https://<static IP>`, with a real
+   certificate. At go-live, come back to steps 9 and 10.
 10. Install Caddy from its own package source (https://caddyserver.com/docs/install, "Debian, Ubuntu"), copy the
     `Caddyfile` with the client's domain in it, and `sudo systemctl reload caddy`.
 

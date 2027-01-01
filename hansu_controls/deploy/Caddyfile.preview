@@ -1,0 +1,45 @@
+# Caddy for the preview, before the domain points at the server: the site on the server's static IP, with HTTPS.
+# The same as Caddyfile otherwise (each visitor's own address passed on, smaller pages, visitor log), plus a header
+# that keeps search engines from listing the preview.
+#
+# Let's Encrypt gives IP addresses certificates only under its "shortlived" profile (under 7 days each); Caddy renews
+# them by itself every few days. Ports 80 and 443 must be open to everyone in the Lightsail firewall, since Let's
+# Encrypt connects on them to check the server holds the IP. Don't delete /var/lib/caddy, where the certificate is
+# kept: Let's Encrypt issues at most 5 certificates for the same IP a week.
+#
+# To use it: copy it to /etc/caddy/Caddyfile, put the static IP in place of 203.0.113.10 (both places), and reload:
+#   sudo install -m 644 Caddyfile.preview /etc/caddy/Caddyfile
+#   sudo sed -i 's/203\.0\.113\.10/<static IP>/g' /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+#   journalctl -u caddy -f      # "certificate obtained successfully"
+# The preview is then at https://<static IP> and https://<static IP>/admin. What the admin enters in it stays.
+# At go-live, once the domain points at the server, install Caddyfile in place of this file.
+{
+	# A browser connecting to an IP address doesn't name the certificate it wants, and on Lightsail the server sees
+	# its private address rather than the static IP: this tells Caddy which certificate to answer with.
+	default_sni 203.0.113.10
+}
+
+https://203.0.113.10 {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+	reverse_proxy 127.0.0.1:8080
+	# Smaller pages, scripts and data for phones. Caddy leaves PDFs and images as they are.
+	encode zstd gzip
+	# A preview, not the real site: search engines are asked not to list it.
+	header X-Robots-Tag "noindex, nofollow"
+	# Every visitor request (time, address, page, answer, user agent) goes to Caddy's journal, and daily-logs.sh files
+	# it by day in /var/log/hansu/caddy. Caddy blanks passwords and cookies in it by default.
+	log {
+		format filter {
+			wrap json {
+				time_format iso8601
+				time_local
+			}
+			resp_headers delete
+		}
+	}
+}

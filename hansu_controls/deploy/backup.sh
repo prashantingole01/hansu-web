@@ -11,8 +11,10 @@
 # On the server it keeps 30 days of database copies in /var/backups/hansu. Copies on the server don't help if the
 # server itself is lost, so with BACKUP_REMOTE set it also copies them, and every uploaded file, off the server with
 # rclone: for example to a Lightsail storage bucket (`sudo rclone config` to connect it). Turn on the bucket's
-# versioning, so that someone who broke into the server couldn't wipe the older copies. Lightsail's automatic
-# snapshots are a second, separate safety net. How to restore: README.md.
+# versioning, so that a copy gone wrong, or a file deleted by mistake, never replaces the older ones. It doesn't stop
+# someone who broke into the server: the bucket's access key, kept on the server for rclone, can delete old versions
+# too. Against that, Lightsail's automatic snapshots are the separate safety net: nothing on the server can delete
+# them. How to restore: README.md.
 set -euo pipefail
 
 BACKUP_DIR=${BACKUP_DIR:-/var/backups/hansu}

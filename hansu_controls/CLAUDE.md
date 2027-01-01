@@ -220,7 +220,9 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
 - `deploy/`: the go-live files, copied onto the server (not part of the build). `README.md` has the setup steps in
   order, the checks before handover and how to restore a backup. `hansu.service` (systemd: starts the jar, read-only
   except `/var/lib/hansu`), `hansu.env.example` (the settings, with `<...>` blanks for the passwords; the filled-in
-  copy lives only on the server), `Caddyfile` (HTTPS for the domain, passes each visitor's address), `backup.sh`
+  copy lives only on the server), `Caddyfile` (HTTPS for the domain, passes each visitor's address), `Caddyfile.preview` (decided 2026-12-30:
+  the same on the server's static IP, with Let's Encrypt's short-lived IP certificate, for showing the client the site
+  before the domain moves), `backup.sh`
   (nightly database dump, 30 days kept, plus an rclone copy of it and the uploads off the server), `daily-logs.sh`
   (decided 2026-12-29: each night files the day's logs in `/var/log/hansu/{app,caddy,backup,mysql}/<date>.log`,
   compresses older days and deletes days past 90; the app and Caddy from the journal, MySQL from its error log, the
