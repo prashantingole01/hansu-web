@@ -64,6 +64,44 @@ export default function SiteHeader({ current }: { current?: NavKey }) {
 
   return (
     <>
+      <header className="site-header">
+        <div className="site-header-inner">
+          <a className="brand" href={paths.home()} onClick={() => setMenuOpen(false)}>
+            {company && (
+              <>
+                {/* No width attribute: an uploaded logo may have another shape. CSS fixes the height. */}
+                <img className="brand-logo" src={company.logoUrl} alt="" height={40} />
+                <span className="brand-name">{company.name}</span>
+              </>
+            )}
+            {!company && <span className="sr-only">Home</span>}
+          </a>
+
+          <nav className="site-nav" aria-label="Main">
+            {navLinks}
+          </nav>
+
+          <button
+            type="button"
+            className="menu-btn"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <CloseIcon size={22} /> : <MenuIcon size={22} />}
+            <span className="sr-only">{menuOpen ? 'Close menu' : 'Open menu'}</span>
+          </button>
+        </div>
+
+        {menuOpen && (
+          <nav id="mobile-menu" className="mobile-menu" aria-label="Main">
+            {navLinks}
+          </nav>
+        )}
+      </header>
+
+      {/* The top bar sits under the header (decided 2027-01-01): the logo and menu come first, and the strip
+          scrolls away under the sticky header. */}
       <div className="topbar">
         <div className="topbar-inner">
           <ul className="topbar-contact">
@@ -102,42 +140,6 @@ export default function SiteHeader({ current }: { current?: NavKey }) {
           </p>
         </div>
       </div>
-
-      <header className="site-header">
-        <div className="site-header-inner">
-          <a className="brand" href={paths.home()} onClick={() => setMenuOpen(false)}>
-            {company && (
-              <>
-                {/* No width attribute: an uploaded logo may have another shape. CSS fixes the height. */}
-                <img className="brand-logo" src={company.logoUrl} alt="" height={40} />
-                <span className="brand-name">{company.name}</span>
-              </>
-            )}
-            {!company && <span className="sr-only">Home</span>}
-          </a>
-
-          <nav className="site-nav" aria-label="Main">
-            {navLinks}
-          </nav>
-
-          <button
-            type="button"
-            className="menu-btn"
-            aria-expanded={menuOpen}
-            aria-controls="mobile-menu"
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            {menuOpen ? <CloseIcon size={22} /> : <MenuIcon size={22} />}
-            <span className="sr-only">{menuOpen ? 'Close menu' : 'Open menu'}</span>
-          </button>
-        </div>
-
-        {menuOpen && (
-          <nav id="mobile-menu" className="mobile-menu" aria-label="Main">
-            {navLinks}
-          </nav>
-        )}
-      </header>
     </>
   )
 }

@@ -257,7 +257,7 @@ manufacturing, key persons, product list), plus admin screens for facilities (na
     unused there.
 - `hansu_web/`: React 19 + TypeScript + Vite frontend, npm name `hansucontrols.web`
   - `src/pages/`: public pages
-  - `src/components/SiteHeader.tsx`, `SiteFooter.tsx`, `site.css`: top bar, sticky header (logo + menu) and footer, shared by every public page. Add new pages to the `NAV` list in `SiteHeader.tsx`.
+  - `src/components/SiteHeader.tsx`, `SiteFooter.tsx`, `site.css`: sticky header (logo + menu), the top bar under it (moved there 2027-01-01) and footer, shared by every public page; their page background is `--site-bg` (soft navy, 2027-01-01; the admin keeps `--bg`). Add new pages to the `NAV` list in `SiteHeader.tsx`.
   - `src/data/site.ts`: `useSite()` loads `/api/site` once per page load, shared by the header, footer and home page; phone and map link helpers
   - `src/data/company.ts`: the details admin doesn't edit: tagline, ISO standard and badges, registration numbers
   - `src/data/catalogues.ts`: public catalogue list client (`/api/catalogues`), size and file name helpers

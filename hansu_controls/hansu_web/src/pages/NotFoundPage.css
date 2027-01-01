@@ -15,7 +15,7 @@
 }
 .not-found-text {
   margin: 0 0 28px;
-  color: var(--muted);
+  color: var(--chrome-muted); /* sits on --site-bg, where --muted is too faint */
 }
 .not-found-links {
   display: flex;

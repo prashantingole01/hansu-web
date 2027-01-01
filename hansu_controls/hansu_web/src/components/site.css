@@ -1,4 +1,4 @@
-/* Site chrome shared by every public page: top bar, sticky header, mobile menu, footer.
+/* Site chrome shared by every public page: sticky header (with the mobile menu), the top bar under it, footer.
    Colours come from index.css (charcoal text, brand red accent).
    Breakpoints:
    - desktop (over 1024px): full top bar, logo + name, menu
@@ -13,8 +13,13 @@
   /* Dark copyright bar under the light footer, so the page ends firmly (text 10:1). */
   --footer-bar-bg: #1f2328;
   --footer-bar-text: #c9ced6;
+  /* Background of the public pages (decided 2027-01-01): a soft navy tint, a shade lighter than the top bar and
+     footer, so they stay distinct and white cards stand out. The admin panel keeps index.css's --bg.
+     Contrast on it: heading 14.1:1, text 9.2:1, chrome-muted 6.9:1, red accent 4.6:1. --muted (#6b7280) gets only
+     4.3:1, below the 4.5:1 minimum: use --chrome-muted for grey text that sits directly on this background. */
+  --site-bg: #eef2f8;
   /* One line colour for every edge and card on the public site. The light steel is close to white and the page
-     grey, so lines mark the edges. */
+     background, so lines mark the edges. */
   --site-line: #cfd8e2;
   --chrome-strong: #1f2328;
   --chrome-text: #374151;
@@ -195,9 +200,33 @@
   display: flex;
   flex-direction: column;
   min-height: 100svh;
+  background: var(--site-bg);
+}
+/* The whole browser window too, so scrolling past either end on a phone or Mac shows the same colour, not the
+   admin grey. */
+:root:has(.site-page) {
+  background: var(--site-bg);
 }
 .site-main {
   flex: 1;
+  position: relative;
+}
+/* Thin grey-blue lines down both sides of the content area, from under the top bar to the footer (decided
+   2027-01-01), on the outer edges of .site-container. Only on screens wider than the content column: on narrower
+   ones the lines would sit on the screen's own edges. */
+@media (min-width: 1240px) {
+  .site-main::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: var(--chrome-max);
+    transform: translateX(-50%);
+    border-left: 1px solid #94a3b8;
+    border-right: 1px solid #94a3b8;
+    pointer-events: none;
+  }
 }
 /* Same width and side padding as the header and footer, so everything lines up. */
 .site-container {
@@ -218,7 +247,9 @@
 
 /* ---------- Footer ---------- */
 
-/* Same colour as the top bar, so the page is framed: blue top bar, white header, grey content, blue footer. */
+/* Same colour as the top bar, so the page is framed: white header, blue top bar, light navy content, blue footer.
+   Footer text is bold (decided 2027-01-01): address, phones, emails and registration numbers 700; the description,
+   the registration labels and the ISO line 600; the company name 750. */
 .site-footer {
   background: var(--chrome-bg);
   border-top: 1px solid var(--site-line);
@@ -250,13 +281,14 @@
 .footer-name {
   margin: 0 0 4px;
   font-size: 17px;
-  font-weight: 650;
+  font-weight: 750;
   color: var(--chrome-strong);
 }
 .footer-tagline {
   max-width: 280px;
   margin: 8px 0 0;
   color: var(--chrome-text);
+  font-weight: 600;
   line-height: 1.55;
   text-wrap: balance; /* even line lengths, no single word left on the last line */
 }
@@ -270,6 +302,7 @@
 }
 .footer-link {
   color: var(--chrome-strong);
+  font-weight: 700;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
@@ -316,6 +349,7 @@
 }
 .footer-list address {
   font-style: normal;
+  font-weight: 700;
   display: grid;
 }
 .footer-stack {
@@ -334,11 +368,12 @@
 }
 .footer-regs dt {
   color: var(--chrome-muted);
+  font-weight: 600;
 }
 .footer-regs dd {
   margin: 0;
   color: var(--chrome-strong);
-  font-weight: 500;
+  font-weight: 700;
   white-space: nowrap; /* never split a registration number across lines */
 }
 .footer-badges {
@@ -359,6 +394,8 @@
 .footer-cert {
   margin: 12px 0 0;
   color: var(--chrome-text);
+  font-weight: 600;
+  text-wrap: balance; /* on narrow phones, two even lines instead of one word alone */
 }
 .footer-bottom {
   background: var(--footer-bar-bg);

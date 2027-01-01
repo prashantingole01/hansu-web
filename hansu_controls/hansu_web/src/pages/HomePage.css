@@ -84,20 +84,23 @@
 .product-grid > li {
   display: flex;
 }
+/* Each product is framed by a strong 2px slate border (decided 2027-01-01), clear on the light navy page background;
+   the line between photo and name is the same colour, 1px. Hovering turns the border navy. */
 .product-card {
+  --card-line: #64748b;
   flex: 1;
   margin: 0;
   display: flex;
   flex-direction: column;
   background: var(--surface);
-  border: 1px solid var(--site-line);
+  border: 2px solid var(--card-line);
   border-radius: 12px;
   overflow: hidden;
   box-shadow: var(--shadow);
   transition: box-shadow 0.15s, border-color 0.15s;
 }
 .product-card:hover {
-  border-color: #b6c3d1;
+  border-color: #1e3a5f;
   box-shadow: 0 4px 14px rgba(17, 24, 39, 0.08);
 }
 .product-img {
@@ -111,7 +114,7 @@
 .product-card figcaption {
   flex: 1;
   padding: 12px 14px 14px;
-  border-top: 1px solid var(--site-line);
+  border-top: 1px solid var(--card-line);
   font-size: 14px;
   font-weight: 500;
   line-height: 1.4;
